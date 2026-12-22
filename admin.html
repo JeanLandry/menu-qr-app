@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tableau de bord /admin — Maquis de la Lagune</title>
-  <meta name="description" content="Suivi en temps réel des commandes clients par numéro de table, gestion des plats et paramètres WhatsApp." />
+  <meta name="description" content="Suivi en temps réel des commandes clients par numéro de table, gestion des plats, QR Codes imprimables et paramètres WhatsApp." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23C2591A'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='28' font-weight='700' fill='%23fff'%3EML%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,7 +13,7 @@
 </head>
 <body>
   <div class="admin-shell">
-    <header class="admin-header">
+    <header class="admin-header print-hidden">
       <div class="admin-header-inner">
         <div class="brand">
           <div id="admin-brand-mark" class="brand-mark" aria-hidden="true">ML</div>
@@ -26,6 +26,7 @@
         <nav class="admin-tabs" aria-label="Sections administration">
           <button type="button" class="admin-tab active" data-tab="orders">Commandes</button>
           <button type="button" class="admin-tab" data-tab="menu">Disponibilité plats</button>
+          <button type="button" class="admin-tab" data-tab="qr">QR Codes</button>
           <button type="button" class="admin-tab" data-tab="settings">Paramètres</button>
         </nav>
 
@@ -40,7 +41,7 @@
     </header>
 
     <!-- Onglet 1 : Commandes -->
-    <section id="tab-orders">
+    <section id="tab-orders" class="print-hidden">
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-label">Commandes</div>
@@ -71,7 +72,7 @@
     </section>
 
     <!-- Onglet 2 : Disponibilité des plats -->
-    <section id="tab-menu" class="hidden">
+    <section id="tab-menu" class="hidden print-hidden">
       <div class="admin-panel">
         <div style="margin-bottom:12px;">
           <h2 class="section-title" style="font-size:18px;">Disponibilité instantanée</h2>
@@ -83,8 +84,67 @@
       </div>
     </section>
 
-    <!-- Onglet 3 : Paramètres restaurant -->
-    <section id="tab-settings" class="hidden">
+    <!-- Onglet 3 : Générateur de QR Codes imprimables (Table 1 à Table 20) -->
+    <section id="tab-qr" class="hidden">
+      <div class="admin-panel qr-controls print-hidden">
+        <div class="qr-controls-head">
+          <div>
+            <h2 class="section-title" style="font-size:18px;">QR Codes imprimables par table</h2>
+            <p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">
+              Générez des chevalets vectoriels aux couleurs du restaurant, prêts pour une impression A4.
+            </p>
+          </div>
+          <button id="btn-qr-print" type="button" class="btn-status primary" style="flex:0 0 auto;padding:11px 18px;">
+            Imprimer / PDF A4
+          </button>
+        </div>
+
+        <div class="qr-controls-grid">
+          <label class="field-label">
+            URL de base du menu
+            <input id="qr-base-url" type="url" class="field-input" placeholder="https://mon-resto.vercel.app" />
+          </label>
+          <label class="field-label">
+            De la table
+            <input id="qr-start" type="number" min="1" max="200" value="1" class="field-input tabular" />
+          </label>
+          <label class="field-label">
+            À la table
+            <input id="qr-end" type="number" min="1" max="200" value="20" class="field-input tabular" />
+          </label>
+          <label class="field-label">
+            Densité A4
+            <select id="qr-layout" class="field-input">
+              <option value="2x2">4 cartes / page (2×2)</option>
+              <option value="2x3">6 cartes / page (2×3)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="qr-controls-foot">
+          <div class="qr-checks">
+            <label class="qr-check">
+              <input id="qr-cut-guides" type="checkbox" checked />
+              Traits de coupe
+            </label>
+            <label class="qr-check">
+              <input id="qr-show-url" type="checkbox" checked />
+              Afficher l’URL
+            </label>
+            <label class="qr-check">
+              <input id="qr-ec-high" type="checkbox" checked />
+              Correction H (30 %)
+            </label>
+          </div>
+          <div id="qr-summary" class="qr-summary tabular"></div>
+        </div>
+      </div>
+
+      <div id="qr-pages-container" class="qr-pages-container"></div>
+    </section>
+
+    <!-- Onglet 4 : Paramètres restaurant -->
+    <section id="tab-settings" class="hidden print-hidden">
       <div class="admin-panel">
         <h2 class="section-title" style="font-size:18px;margin-bottom:14px;">Paramètres du restaurant</h2>
         <form id="settings-form" class="settings-form">
@@ -120,10 +180,11 @@
     </section>
   </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast print-hidden" role="status" aria-live="polite"></div>
 
   <script src="/js/config.js"></script>
   <script src="/js/store.js"></script>
+  <script src="/js/qr.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>

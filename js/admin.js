@@ -1,5 +1,5 @@
 /* ============================================================================
-   Tableau de bord /admin — Suivi commandes temps réel, plats & paramètres
+   Tableau de bord /admin — Commandes temps réel, plats, QR Codes & paramètres
    ============================================================================ */
 
 (() => {
@@ -33,6 +33,15 @@
     activeTab: 'orders',
     statusFilter: 'all',
     lastKnownCount: 0,
+    qr: {
+      baseUrl: window.location.origin,
+      start: 1,
+      end: Math.min(20, Number(getRestaurant().nb_tables) || 20),
+      layout: '2x2',
+      cutGuides: true,
+      showUrl: true,
+      ecHigh: true,
+    },
   };
 
   const $ = (id) => document.getElementById(id);
@@ -41,6 +50,15 @@
     return String(str).replace(/[&<>"']/g, (ch) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
     }[ch]));
+  }
+
+  function slugify(value) {
+    return (value || 'restaurant')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'restaurant';
   }
 
   function getInitials(name) {
@@ -70,12 +88,23 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
   }
 
+  function downloadSvg(svgString, filename) {
+    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+  }
+
   function renderBrand() {
     applyTheme(state.restaurant);
     $('admin-brand-mark').textContent = getInitials(state.restaurant.nom);
     $('admin-brand-name').textContent = `${state.restaurant.nom} · /admin`;
   }
 
+  /* ---- Onglet Commandes ---- */
   function renderStatusChips(orders) {
     const counts = {
       all: orders.length,
@@ -193,6 +222,7 @@
     });
   }
 
+  /* ---- Onglet Disponibilité plats ---- */
   function renderMenuManager() {
     const plats = getPlats();
     $('admin-menu-list').innerHTML = plats
@@ -224,6 +254,110 @@
     });
   }
 
+  /* ---- Onglet QR Codes imprimables (Table 1 à Table 20) ---- */
+  function renderQrCodes() {
+    if (!window.QR) return;
+    const slug = slugify(state.restaurant.nom);
+    const initials = getInitials(state.restaurant.nom);
+    const base = (state.qr.baseUrl || window.location.origin).trim().replace(/\/+$/, '');
+    const from = Math.max(1, Math.min(200, Math.min(state.qr.start, state.qr.end)));
+    const to = Math.max(1, Math.min(200, Math.max(state.qr.start, state.qr.end)));
+    const perPage = state.qr.layout === '2x2' ? 4 : 6;
+    const ecLevel = state.qr.ecHigh ? 'H' : 'M';
+    const tables = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+    const totalPages = Math.ceil(tables.length / perPage);
+
+    $('qr-summary').textContent = `${tables.length} ${tables.length > 1 ? 'tables' : 'table'} · ${totalPages} ${totalPages > 1 ? 'pages A4' : 'page A4'} · Correction ${ecLevel}`;
+
+    const container = $('qr-pages-container');
+    container.innerHTML = '';
+    const cache = {};
+
+    for (let p = 0; p < totalPages; p++) {
+      const chunk = tables.slice(p * perPage, (p + 1) * perPage);
+      const wrapper = document.createElement('div');
+      wrapper.className = 'qr-page-wrapper';
+
+      const label = document.createElement('div');
+      label.className = 'qr-page-label print-hidden';
+      label.innerHTML = `<span>Page ${p + 1} sur ${totalPages} — Format A4 (${state.qr.layout === '2x2' ? '4 cartes' : '6 cartes'})</span><span>Tables ${chunk[0]} à ${chunk[chunk.length - 1]}</span>`;
+      wrapper.appendChild(label);
+
+      const sheet = document.createElement('div');
+      sheet.className = `qr-sheet ${state.qr.cutGuides ? 'cut-guides' : ''}`;
+      sheet.dataset.layout = state.qr.layout;
+
+      for (const tableNum of chunk) {
+        const menuUrl = `${base}/m/${slug}?table=${tableNum}`;
+        let svgMarkup = '';
+        let versionTag = '';
+        try {
+          const qr = window.QR.encodeBytes(menuUrl, ecLevel);
+          svgMarkup = window.QR.toSvgString(qr, {
+            id: `admin-t${tableNum}`,
+            quiet: 4,
+            fgColor: '#111827',
+            bgColor: '#FFFFFF',
+            label: `QR Code ${state.restaurant.nom} Table ${tableNum}`,
+          });
+          versionTag = `v${qr.version} · ${ecLevel}`;
+          cache[tableNum] = { svg: svgMarkup, url: menuUrl };
+        } catch (err) {
+          svgMarkup = `<p style="font-size:12px;color:#B91C1C;padding:8px;">${escapeHtml(err.message)}</p>`;
+        }
+
+        const card = document.createElement('article');
+        card.className = 'qr-card';
+        card.style.borderColor = state.restaurant.couleur;
+        card.innerHTML = `
+          <div class="qr-card-head">
+            <div class="qr-card-monogram" style="background:${state.restaurant.couleur}">${escapeHtml(initials)}</div>
+            <h3 class="qr-card-name">${escapeHtml(state.restaurant.nom)}</h3>
+          </div>
+          <div class="qr-svg-box">${svgMarkup}</div>
+          <div>
+            <div class="qr-table-pill" style="background:${state.restaurant.couleur}">Table ${tableNum}</div>
+            <p class="qr-card-hint">Scannez pour voir le menu &amp; commander</p>
+            ${state.qr.showUrl ? `<p class="qr-card-url">${escapeHtml(menuUrl)}</p>` : ''}
+          </div>
+          <div class="qr-card-actions print-hidden">
+            <button type="button" class="qr-card-btn" data-qr-dl="${tableNum}">Télécharger SVG</button>
+            <button type="button" class="qr-card-btn" data-qr-copy="${tableNum}">Copier lien</button>
+            <span class="qr-version-tag tabular">${versionTag}</span>
+          </div>
+        `;
+        sheet.appendChild(card);
+      }
+
+      wrapper.appendChild(sheet);
+      container.appendChild(wrapper);
+    }
+
+    container.querySelectorAll('[data-qr-dl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const num = Number(btn.dataset.qrDl);
+        const item = cache[num];
+        if (!item) return;
+        downloadSvg(item.svg, `qr-${slug}-table-${num}.svg`);
+        showToast(`SVG Table ${num} téléchargé`);
+      });
+    });
+
+    container.querySelectorAll('[data-qr-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const num = Number(btn.dataset.qrCopy);
+        const item = cache[num];
+        if (!item) return;
+        try {
+          await navigator.clipboard.writeText(item.url);
+          showToast(`Lien Table ${num} copié`);
+        } catch {
+          showToast(item.url);
+        }
+      });
+    });
+  }
+
   function fillSettingsForm() {
     const r = state.restaurant;
     $('set-nom').value = r.nom || '';
@@ -233,6 +367,16 @@
     $('set-nb-tables').value = r.nb_tables || 20;
   }
 
+  function fillQrControls() {
+    $('qr-base-url').value = state.qr.baseUrl;
+    $('qr-start').value = String(state.qr.start);
+    $('qr-end').value = String(state.qr.end);
+    $('qr-layout').value = state.qr.layout;
+    $('qr-cut-guides').checked = state.qr.cutGuides;
+    $('qr-show-url').checked = state.qr.showUrl;
+    $('qr-ec-high').checked = state.qr.ecHigh;
+  }
+
   function switchTab(tab) {
     state.activeTab = tab;
     document.querySelectorAll('.admin-tab').forEach((btn) =>
@@ -240,7 +384,9 @@
     );
     $('tab-orders').classList.toggle('hidden', tab !== 'orders');
     $('tab-menu').classList.toggle('hidden', tab !== 'menu');
+    $('tab-qr').classList.toggle('hidden', tab !== 'qr');
     $('tab-settings').classList.toggle('hidden', tab !== 'settings');
+    if (tab === 'qr') renderQrCodes();
   }
 
   function bindEvents() {
@@ -255,6 +401,37 @@
       renderOrders();
     });
 
+    // Contrôles QR Codes
+    $('qr-base-url').addEventListener('input', (e) => {
+      state.qr.baseUrl = e.target.value;
+      renderQrCodes();
+    });
+    $('qr-start').addEventListener('input', (e) => {
+      state.qr.start = Number(e.target.value) || 1;
+      renderQrCodes();
+    });
+    $('qr-end').addEventListener('input', (e) => {
+      state.qr.end = Number(e.target.value) || 20;
+      renderQrCodes();
+    });
+    $('qr-layout').addEventListener('change', (e) => {
+      state.qr.layout = e.target.value;
+      renderQrCodes();
+    });
+    $('qr-cut-guides').addEventListener('change', (e) => {
+      state.qr.cutGuides = e.target.checked;
+      renderQrCodes();
+    });
+    $('qr-show-url').addEventListener('change', (e) => {
+      state.qr.showUrl = e.target.checked;
+      renderQrCodes();
+    });
+    $('qr-ec-high').addEventListener('change', (e) => {
+      state.qr.ecHigh = e.target.checked;
+      renderQrCodes();
+    });
+    $('btn-qr-print').addEventListener('click', () => window.print());
+
     $('settings-form').addEventListener('submit', (e) => {
       e.preventDefault();
       state.restaurant = saveRestaurant({
@@ -264,16 +441,18 @@
         couleur: $('set-couleur').value,
         nb_tables: Math.max(1, Math.min(200, Number($('set-nb-tables').value) || 20)),
       });
+      state.qr.end = Math.min(state.restaurant.nb_tables, state.qr.end);
       renderBrand();
+      fillQrControls();
+      if (state.activeTab === 'qr') renderQrCodes();
       showToast('Paramètres enregistrés & synchronisés');
     });
 
-    // Mise à jour temps réel lorsqu'une commande arrive depuis /?table=X
     subscribe(({ key }) => {
       if (key === KEYS.orders) {
         const count = getOrders().length;
         if (count > state.lastKnownCount) {
-          showToast('🔔 Nouvelle commande reçue !');
+          showToast('Nouvelle commande reçue !');
         }
         state.lastKnownCount = count;
         renderOrders();
@@ -281,6 +460,7 @@
         state.restaurant = getRestaurant();
         renderBrand();
         fillSettingsForm();
+        if (state.activeTab === 'qr') renderQrCodes();
       } else if (key === KEYS.availability) {
         renderMenuManager();
       }
@@ -294,5 +474,6 @@
   renderOrders();
   renderMenuManager();
   fillSettingsForm();
+  fillQrControls();
   bindEvents();
 })();
