@@ -1660,6 +1660,39 @@ a {
   color: #FFFFFF;
 }
 
+.admin-header-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(212, 154, 26, 0.45);
+  background: rgba(255, 255, 255, 0.08);
+  color: #F5C95B;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-header-btn:hover {
+  background: rgba(212, 154, 26, 0.2);
+  border-color: #D49A1A;
+  color: #FFFFFF;
+}
+
+.admin-header-btn svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 420px) {
+  .brand-mark { width: 34px; height: 34px; font-size: 14px; }
+  .brand-name { font-size: 16px; }
+  .table-badge { padding: 6px 9px; font-size: 12px; gap: 4px; }
+  .admin-header-btn { padding: 6px 8px; font-size: 11.5px; gap: 4px; }
+  .header-actions { gap: 6px; }
+}
+
 .menu-header.is-dark .cat-chip {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.14);
