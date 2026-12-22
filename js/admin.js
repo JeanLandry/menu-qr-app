@@ -3,15 +3,12 @@
    - Véritable tableau de bord analytique (Journée / Semaine / Mois / Tout)
    - Notifications temps réel (Supabase Realtime WebSocket + polling + son
      Web Audio + bannière flottante + Notification API + badge onglet)
-   - Suivi & validation des paiements Wave, Orange Money & Espèces à la table
    - CRUD Plats & Prix + upload photo Storage, QR Codes imprimables & Paramètres
    ============================================================================ */
 
 (() => {
   const {
     KEYS,
-    PAYMENT_LABELS,
-    PAYMENT_STATUS_LABELS,
     loadRemoteMenu,
     formatFCFA,
     applyTheme,
@@ -33,9 +30,7 @@
     fetchAdminOrders,
     seedDemoOrderIfEmpty,
     updateOrderStatus,
-    updateOrderPaymentLocal,
     updateOrderStatusRemote,
-    updateOrderPaymentRemote,
     deleteOrderRemote,
     clearOrders,
     buildWhatsAppUrl,
@@ -64,7 +59,6 @@
     activeTab: 'dashboard',
     dashPeriod: 'day', // 'day' | 'week' | 'month' | 'all'
     statusFilter: 'all',
-    payFilter: 'all', // 'all' | 'wave' | 'orange_money' | 'especes' | 'unpaid_mobile'
     knownOrderIds: new Set(),
     initialLoaded: false,
     unreadCount: 0,
@@ -166,7 +160,7 @@
       unlockAudio();
       if (!audioCtx) return;
       const now = audioCtx.currentTime;
-      const notes = [880, 1174.66, 1318.5]; // carillon chaleureux A5 -> D6 -> E6
+      const notes = [880, 1174.66, 1318.5];
       notes.forEach((freq, i) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -210,16 +204,15 @@
   function showLiveNotifCard(order) {
     const stack = $('live-notif-stack');
     if (!stack) return;
-    const payLabel = PAYMENT_LABELS[order.mode_paiement] || 'À la table';
     const card = document.createElement('div');
-    card.className = `live-notif-card is-${order.mode_paiement || 'especes'}`;
+    card.className = 'live-notif-card';
     card.innerHTML = `
       <div class="live-notif-main">
         <div class="live-notif-title">
           Nouvelle commande #${escapeHtml(order.numero_commande)} · Table ${escapeHtml(order.table_num)}
         </div>
         <div class="live-notif-sub tabular">
-          ${formatFCFA(order.total_fcfa)} · ${escapeHtml(payLabel)}
+          ${formatFCFA(order.total_fcfa)} · Reçue via QR Code
         </div>
       </div>
       <div class="live-notif-actions">
@@ -238,7 +231,6 @@
     card.querySelector('.live-notif-close').addEventListener('click', removeCard);
     stack.prepend(card);
 
-    // Garde max 3 bannières visibles
     while (stack.children.length > 3) {
       stack.lastElementChild.remove();
     }
@@ -247,24 +239,20 @@
 
   function triggerNewOrderNotification(order, { isTest = false } = {}) {
     playOrderChime();
-    if (!isTest) {
-      if (state.activeTab !== 'orders') {
-        state.unreadCount += 1;
-        updateUnreadBadge();
-      }
+    if (!isTest && state.activeTab !== 'orders') {
+      state.unreadCount += 1;
+      updateUnreadBadge();
     }
     showLiveNotifCard(order);
 
-    // Notification native du navigateur (si autorisée)
     if (
       state.notifEnabled &&
       'Notification' in window &&
       Notification.permission === 'granted'
     ) {
       try {
-        const payLabel = PAYMENT_LABELS[order.mode_paiement] || 'À la table';
         const n = new Notification(`Nouvelle commande #${order.numero_commande} · Table ${order.table_num}`, {
-          body: `${formatFCFA(order.total_fcfa)} · ${payLabel}`,
+          body: `${formatFCFA(order.total_fcfa)} · Commande reçue`,
           tag: `cmd-${order.id}`,
         });
         n.onclick = () => {
@@ -337,7 +325,7 @@
   }
 
   function startOfWeek(d) {
-    const day = d.getDay(); // 0=dimanche, 1=lundi
+    const day = d.getDay();
     const diff = day === 0 ? -6 : 1 - day;
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff, 0, 0, 0, 0);
   }
@@ -360,20 +348,14 @@
     const cancelled = orders.length - valid.length;
     const revenue = valid.reduce((s, o) => s + (Number(o.total_fcfa) || 0), 0);
     const avg = valid.length ? Math.round(revenue / valid.length) : 0;
-    const paidOrders = valid.filter((o) => o.statut_paiement === 'paye');
-    const paidRevenue = paidOrders.reduce((s, o) => s + (Number(o.total_fcfa) || 0), 0);
-    const pendingVerify = valid.filter(
-      (o) => (o.mode_paiement === 'wave' || o.mode_paiement === 'orange_money') && o.statut_paiement !== 'paye'
-    ).length;
+    const pendingActive = valid.filter((o) => o.statut === 'en_attente' || o.statut === 'en_preparation').length;
     return {
       totalCount: orders.length,
       validCount: valid.length,
       cancelled,
       revenue,
       avg,
-      paidRevenue,
-      paidCount: paidOrders.length,
-      pendingVerify,
+      pendingActive,
       valid,
     };
   }
@@ -381,7 +363,6 @@
   function buildChartSeries(validOrders, period) {
     const now = new Date();
     if (period === 'day') {
-      // Tranches de 2h de 6h à 23h
       const buckets = [
         { label: '06h–09h', start: 6, end: 9, rev: 0, count: 0 },
         { label: '09h–12h', start: 9, end: 12, rev: 0, count: 0 },
@@ -418,7 +399,6 @@
     if (period === 'month') {
       const ms = startOfMonth(now);
       const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      // Groupé par tranches de 5 jours pour rester très lisible sur mobile
       const buckets = [];
       for (let d = 1; d <= daysInMonth; d += 5) {
         const end = Math.min(daysInMonth, d + 4);
@@ -437,7 +417,6 @@
       });
       return { unit: 'Par tranches de 5 jours (mois en cours)', buckets };
     }
-    // 'all': 6 derniers mois
     const fmt = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
     const buckets = [];
     for (let i = 5; i >= 0; i--) {
@@ -465,7 +444,6 @@
     if (!$('tab-dashboard')) return;
     const orders = state.orders;
 
-    // 1. Cartes comparatives permanentes : Aujourd'hui / Semaine / Mois
     const daySum = computeSummary(filterOrdersByPeriod(orders, 'day'));
     const weekSum = computeSummary(filterOrdersByPeriod(orders, 'week'));
     const monthSum = computeSummary(filterOrdersByPeriod(orders, 'month'));
@@ -486,7 +464,6 @@
       btn.classList.toggle('active', btn.dataset.period === state.dashPeriod);
     });
 
-    // 2. KPI de la période active
     const periodLabels = {
       day: `Journée du ${new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}`,
       week: 'Semaine en cours (du lundi au dimanche)',
@@ -504,10 +481,10 @@
     $('dkpi-orders-sub').textContent = `${sum.cancelled} annulée${sum.cancelled > 1 ? 's' : ''}`;
     $('dkpi-avg').textContent = formatFCFA(sum.avg);
     $('dkpi-avg-sub').textContent = sum.validCount ? 'Hors commandes annulées' : 'Aucune commande';
-    $('dkpi-paid').textContent = formatFCFA(sum.paidRevenue);
-    $('dkpi-paid-sub').textContent = `${sum.paidCount} payée${sum.paidCount > 1 ? 's' : ''} · ${sum.pendingVerify} mobile à vérifier`;
+    $('dkpi-pending').textContent = String(sum.pendingActive);
+    $('dkpi-pending-sub').textContent = sum.pendingActive > 0 ? 'En attente ou en cuisine' : 'Tout est à jour';
 
-    // 3. Graphique en barres
+    // Graphique en barres
     const { unit, buckets } = buildChartSeries(sum.valid, state.dashPeriod);
     $('chart-unit-label').textContent = unit;
     const maxRev = Math.max(1, ...buckets.map((b) => b.rev));
@@ -526,34 +503,7 @@
       })
       .join('');
 
-    // 4. Modes de paiement (Wave / Orange Money / À la table)
-    const payStats = {
-      wave: { label: 'Wave', rev: 0, count: 0, cls: 'wave' },
-      orange_money: { label: 'Orange Money', rev: 0, count: 0, cls: 'om' },
-      especes: { label: 'À la table (Espèces)', rev: 0, count: 0, cls: 'table' },
-    };
-    sum.valid.forEach((o) => {
-      const k = payStats[o.mode_paiement] ? o.mode_paiement : 'especes';
-      payStats[k].rev += Number(o.total_fcfa) || 0;
-      payStats[k].count += 1;
-    });
-    const payBase = Math.max(1, sum.revenue);
-    $('dash-pay-breakdown').innerHTML = Object.values(payStats)
-      .map((p) => {
-        const pct = Math.round((p.rev / payBase) * 100);
-        return `
-          <div class="breakdown-row">
-            <div class="breakdown-meta">
-              <span class="breakdown-name"><span class="pay-dot ${p.cls}"></span>${escapeHtml(p.label)} (${p.count})</span>
-              <strong class="tabular">${formatFCFA(p.rev)} · ${pct}%</strong>
-            </div>
-            <div class="breakdown-track"><div class="breakdown-fill is-${p.cls}" style="width:${pct}%"></div></div>
-          </div>
-        `;
-      })
-      .join('');
-
-    // 5. Top 5 plats
+    // Top 5 plats
     const dishMap = {};
     sum.valid.forEach((o) => {
       (o.items_json || []).forEach((it) => {
@@ -582,7 +532,7 @@
           .join('')
       : `<p class="breakdown-empty">Aucune vente enregistrée sur cette période.</p>`;
 
-    // 6. Tables les plus actives
+    // Tables les plus actives
     const tableMap = {};
     sum.valid.forEach((o) => {
       const k = o.table_num;
@@ -609,7 +559,7 @@
           .join('')
       : `<p class="breakdown-empty">Aucune table active sur cette période.</p>`;
 
-    // 7. Répartition des statuts
+    // Répartition des statuts
     const stCounts = {
       en_attente: { label: 'En attente', count: 0, cls: 'pending' },
       en_preparation: { label: 'En préparation', count: 0, cls: 'prep' },
@@ -643,19 +593,7 @@
       showToast('Aucune commande à exporter sur cette période.');
       return;
     }
-    const headers = [
-      'Numero',
-      'Date',
-      'Table',
-      'Statut',
-      'Mode_Paiement',
-      'Statut_Paiement',
-      'Ref_Paiement',
-      'ID_Transaction',
-      'Total_FCFA',
-      'Articles',
-      'Note',
-    ];
+    const headers = ['Numero', 'Date', 'Table', 'Statut', 'Total_FCFA', 'Articles', 'Note'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csv = [
       headers.join(';'),
@@ -665,13 +603,9 @@
           o.created_at,
           o.table_num,
           o.statut,
-          PAYMENT_LABELS[o.mode_paiement] || o.mode_paiement,
-          PAYMENT_STATUS_LABELS[o.statut_paiement] || o.statut_paiement,
-          o.reference_paiement || '',
-          o.transaction_ref || '',
           o.total_fcfa,
           (o.items_json || []).map((i) => `${i.quantite}x ${i.nom}`).join(' | '),
-          o.clean_note || '',
+          o.note_client || '',
         ]
           .map(esc)
           .join(';')
@@ -711,36 +645,6 @@
         renderOrders();
       });
     });
-
-    const payChipsEl = $('admin-pay-chips');
-    if (payChipsEl) {
-      const waveCount = orders.filter((o) => o.mode_paiement === 'wave').length;
-      const omCount = orders.filter((o) => o.mode_paiement === 'orange_money').length;
-      const tblCount = orders.filter((o) => o.mode_paiement === 'especes').length;
-      const verifyCount = orders.filter(
-        (o) => (o.mode_paiement === 'wave' || o.mode_paiement === 'orange_money') && o.statut_paiement !== 'paye' && o.statut !== 'annulee'
-      ).length;
-
-      const payItems = [
-        { k: 'all', label: `Tous paiements (${orders.length})` },
-        { k: 'unpaid_mobile', label: `Mobile à vérifier (${verifyCount})` },
-        { k: 'wave', label: `Wave (${waveCount})` },
-        { k: 'orange_money', label: `Orange Money (${omCount})` },
-        { k: 'especes', label: `À la table (${tblCount})` },
-      ];
-      payChipsEl.innerHTML = payItems
-        .map(
-          (item) =>
-            `<button type="button" class="pay-filter-chip ${state.payFilter === item.k ? 'active' : ''}" data-pay-filter="${item.k}">${item.label}</button>`
-        )
-        .join('');
-      payChipsEl.querySelectorAll('[data-pay-filter]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.payFilter = btn.dataset.payFilter;
-          renderOrders();
-        });
-      });
-    }
   }
 
   function renderOrders() {
@@ -758,14 +662,9 @@
 
     renderStatusChips(orders);
 
-    const visible = orders.filter((o) => {
-      if (state.statusFilter !== 'all' && o.statut !== state.statusFilter) return false;
-      if (state.payFilter === 'unpaid_mobile') {
-        return (o.mode_paiement === 'wave' || o.mode_paiement === 'orange_money') && o.statut_paiement !== 'paye' && o.statut !== 'annulee';
-      }
-      if (state.payFilter !== 'all' && o.mode_paiement !== state.payFilter) return false;
-      return true;
-    });
+    const visible = orders.filter(
+      (o) => state.statusFilter === 'all' || o.statut === state.statusFilter
+    );
 
     const grid = $('orders-grid');
     if (visible.length === 0) {
@@ -786,13 +685,6 @@
           )
           .join('');
         const waUrl = buildWhatsAppUrl(order, state.restaurant);
-        const isPaid = order.statut_paiement === 'paye';
-        const payLabel = PAYMENT_LABELS[order.mode_paiement] || 'À la table';
-        const payStatusText = isPaid
-          ? 'Payé ✓'
-          : order.mode_paiement === 'especes'
-          ? 'À encaisser'
-          : 'À vérifier';
 
         return `
           <article class="order-card ${order.statut === 'en_attente' ? 'is-new' : ''}">
@@ -804,16 +696,9 @@
               <span class="status-pill status-${order.statut}">${meta.label}</span>
             </div>
 
-            <div class="order-pay-row">
-              <span class="pay-badge is-${order.mode_paiement}">${escapeHtml(payLabel)}</span>
-              <span class="pay-status-badge ${isPaid ? 'is-paid' : 'is-pending'}">${payStatusText}</span>
-              ${order.reference_paiement ? `<code class="order-pay-ref">${escapeHtml(order.reference_paiement)}</code>` : ''}
-            </div>
-            ${order.transaction_ref ? `<div class="order-tx-line">ID Transaction : <strong>${escapeHtml(order.transaction_ref)}</strong></div>` : ''}
-
             <ul class="order-items">${itemsHtml}</ul>
 
-            ${order.clean_note ? `<p class="order-note">Note : ${escapeHtml(order.clean_note)}</p>` : ''}
+            ${order.note_client ? `<p class="order-note">Note : ${escapeHtml(order.note_client)}</p>` : ''}
 
             <div class="order-total">
               <span>Total</span>
@@ -821,11 +706,6 @@
             </div>
 
             <div class="order-actions">
-              ${
-                !isPaid && order.statut !== 'annulee'
-                  ? `<button type="button" class="btn-status pay-ok" data-mark-paid="${order.id}">Marquer payé</button>`
-                  : ''
-              }
               ${
                 meta.next
                   ? `<button type="button" class="btn-status primary" data-next="${order.id}" data-status="${meta.next}">${meta.nextLabel}</button>`
@@ -844,24 +724,6 @@
         `;
       })
       .join('');
-
-    grid.querySelectorAll('[data-mark-paid]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const order = state.orders.find((o) => o.id === btn.dataset.markPaid);
-        if (!order) return;
-        try {
-          if (state.mode === 'supabase') {
-            await updateOrderPaymentRemote(order.id, { statut_paiement: 'paye' }, order);
-          } else {
-            updateOrderPaymentLocal(order.id, { statut_paiement: 'paye' });
-          }
-          showToast(`Commande #${order.numero_commande} marquée payée !`);
-          await loadOrders();
-        } catch (err) {
-          showToast(err.message);
-        }
-      });
-    });
 
     grid.querySelectorAll('[data-next]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -1187,12 +1049,6 @@
     $('set-telephone').value = r.telephone || '07 00 99 18 38';
     $('set-couleur').value = r.couleur || '#C48A18';
     $('set-nb-tables').value = r.nb_tables || 20;
-    $('set-wave-actif').checked = r.wave_actif !== false;
-    $('set-wave-numero').value = r.wave_numero || '';
-    $('set-wave-lien').value = r.wave_lien_marchand || '';
-    $('set-om-actif').checked = r.om_actif !== false;
-    $('set-om-numero').value = r.om_numero || '';
-    $('set-om-ussd').value = r.om_code_ussd || '';
   }
 
   function fillQrControls() {
@@ -1228,7 +1084,6 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab))
     );
 
-    // Périodes du tableau de bord
     document.querySelectorAll('#dash-period-chips [data-period]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.dashPeriod = btn.dataset.period;
@@ -1244,7 +1099,6 @@
     $('btn-export-csv').addEventListener('click', exportOrdersCsv);
     $('btn-dash-refresh').addEventListener('click', () => loadOrders());
 
-    // Toggle notifications + permission Notification API
     $('btn-notif-toggle').addEventListener('click', async () => {
       state.notifEnabled = !state.notifEnabled;
       try { localStorage.setItem(NOTIF_MUTE_KEY, state.notifEnabled ? '1' : '0'); } catch { /* ignore */ }
@@ -1272,7 +1126,6 @@
           numero_commande: 999,
           table_num: 5,
           total_fcfa: 8500,
-          mode_paiement: 'wave',
         },
         { isTest: true }
       );
@@ -1314,12 +1167,6 @@
         telephone: $('set-telephone').value.trim(),
         couleur: $('set-couleur').value,
         nb_tables: Math.max(1, Math.min(200, Number($('set-nb-tables').value) || 20)),
-        wave_actif: $('set-wave-actif').checked,
-        wave_numero: $('set-wave-numero').value.trim(),
-        wave_lien_marchand: $('set-wave-lien').value.trim(),
-        om_actif: $('set-om-actif').checked,
-        om_numero: $('set-om-numero').value.trim(),
-        om_code_ussd: $('set-om-ussd').value.trim(),
       };
       try {
         if (state.mode === 'supabase') {
@@ -1331,7 +1178,7 @@
         renderBrand();
         fillQrControls();
         if (state.activeTab === 'qr') renderQrCodes();
-        showToast('Paramètres & paiements enregistrés !');
+        showToast('Paramètres enregistrés & synchronisés');
       } catch (err) {
         showToast(err.message);
       }
@@ -1361,7 +1208,6 @@
       }
     });
 
-    // Débloque AudioContext dès le premier clic
     document.addEventListener('pointerdown', unlockAudio, { once: true });
   }
 

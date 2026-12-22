@@ -176,28 +176,20 @@
           <div id="dkpi-avg-sub" class="kpi-sub">Par commande</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Paiements encaissés</div>
-          <div id="dkpi-paid" class="kpi-value tabular">0 FCFA</div>
-          <div id="dkpi-paid-sub" class="kpi-sub">0 en attente vérif.</div>
+          <div class="kpi-label">En attente / Cuisine</div>
+          <div id="dkpi-pending" class="kpi-value tabular">0</div>
+          <div id="dkpi-pending-sub" class="kpi-sub">À traiter maintenant</div>
         </div>
       </div>
 
       <!-- Graphiques & Classements -->
-      <div class="dash-grid">
-        <div class="admin-panel dash-span-2">
+      <div class="dash-grid dash-grid-3">
+        <div class="admin-panel dash-span-3">
           <div class="dash-card-head">
             <h3 class="dash-card-title">Évolution du chiffre d’affaires</h3>
             <span id="chart-unit-label" class="section-count"></span>
           </div>
           <div id="dash-bar-chart" class="bar-chart"></div>
-        </div>
-
-        <div class="admin-panel">
-          <div class="dash-card-head">
-            <h3 class="dash-card-title">Modes de paiement</h3>
-            <span class="section-count">Wave · OM · Table</span>
-          </div>
-          <div id="dash-pay-breakdown" class="breakdown-list"></div>
         </div>
 
         <div class="admin-panel">
@@ -261,8 +253,6 @@
           </button>
         </div>
       </div>
-
-      <div id="admin-pay-chips" class="pay-filter-row"></div>
 
       <div id="orders-grid" class="orders-grid"></div>
     </section>
@@ -338,10 +328,10 @@
       <div id="qr-pages-container" class="qr-pages-container"></div>
     </section>
 
-    <!-- Onglet 5 : Paramètres restaurant & Paiements Wave / Orange Money -->
+    <!-- Onglet 5 : Paramètres restaurant -->
     <section id="tab-settings" class="hidden print-hidden">
       <div class="admin-panel">
-        <h2 class="section-title" style="font-size:18px;margin-bottom:14px;">Paramètres du restaurant &amp; paiements mobiles</h2>
+        <h2 class="section-title" style="font-size:18px;margin-bottom:14px;">Paramètres du restaurant</h2>
         <form id="settings-form" class="settings-form">
           <label class="field-label">
             Nom du restaurant
@@ -375,51 +365,6 @@
               <input id="set-nb-tables" type="number" min="1" max="200" class="field-input" required />
             </label>
           </div>
-
-          <div class="pay-settings-block">
-            <div class="pay-settings-head">
-              <span class="pay-dot wave"></span>
-              <strong>Wave Côte d’Ivoire</strong>
-              <label class="qr-check" style="margin-left:auto;">
-                <input id="set-wave-actif" type="checkbox" checked /> Activer Wave
-              </label>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-              <label class="field-label">
-                Numéro Wave du restaurant
-                <input id="set-wave-numero" type="tel" class="field-input" placeholder="+225 07 00 99 18 38" />
-              </label>
-              <label class="field-label">
-                Lien Wave Business (optionnel)
-                <input id="set-wave-lien" type="url" class="field-input" placeholder="https://pay.wave.com/m/..." />
-              </label>
-            </div>
-          </div>
-
-          <div class="pay-settings-block">
-            <div class="pay-settings-head">
-              <span class="pay-dot om"></span>
-              <strong>Orange Money Côte d’Ivoire</strong>
-              <label class="qr-check" style="margin-left:auto;">
-                <input id="set-om-actif" type="checkbox" checked /> Activer Orange Money
-              </label>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-              <label class="field-label">
-                Numéro Orange Money du restaurant
-                <input id="set-om-numero" type="tel" class="field-input" placeholder="+225 07 00 99 18 38" />
-              </label>
-              <label class="field-label">
-                Code USSD marchand (optionnel)
-                <input id="set-om-ussd" type="text" class="field-input" placeholder="Ex : #144*1*1*0700991838*{montant}#" />
-              </label>
-            </div>
-          </div>
-
-          <div class="qr-warn-banner is-ok" style="font-size:12px;">
-            <strong>Conseil :</strong> si vous ajoutez un lien Wave Business ou un code USSD Orange Money, le client ouvre directement le paiement pré-rempli depuis la table. Sinon, il dispose d’un bouton de copie en 1 clic et peut saisir sa référence de transaction pour vérification rapide dans <strong>Commandes</strong>.
-          </div>
-
           <div>
             <button type="submit" class="btn-status primary" style="flex:0 0 auto;padding:11px 20px;">
               Enregistrer les paramètres

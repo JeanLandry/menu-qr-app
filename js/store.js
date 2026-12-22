@@ -210,79 +210,8 @@ window.AppStore = (() => {
     return remoteReady;
   }
 
-  /* ---- Métadonnées de paiement (Wave / Orange Money / Espèces) ---- */
-  const PAYMENT_META_RE = /\s*\[PAIEMENT:([^\]]+)\]\s*$/;
-  const PAYMENT_LABELS = {
-    especes: 'À la table (Espèces)',
-    wave: 'Wave',
-    orange_money: 'Orange Money',
-  };
-  const PAYMENT_STATUS_LABELS = {
-    non_paye: 'À encaisser',
-    en_attente: 'En attente vérif.',
-    paye: 'Payé',
-  };
-
-  function generatePaymentRef(tableNum) {
-    const t = Math.max(1, Number(tableNum) || 1);
-    const rnd = String(Math.floor(1000 + Math.random() * 9000));
-    return `PD-T${t}-${rnd}`;
-  }
-
-  function encodePaymentMarker({ mode_paiement, reference_paiement, transaction_ref, statut_paiement }) {
-    const parts = [
-      `mode=${encodeURIComponent(mode_paiement || 'especes')}`,
-      reference_paiement ? `ref=${encodeURIComponent(reference_paiement)}` : '',
-      transaction_ref ? `tx=${encodeURIComponent(transaction_ref)}` : '',
-      statut_paiement ? `st=${encodeURIComponent(statut_paiement)}` : '',
-    ].filter(Boolean);
-    return `[PAIEMENT:${parts.join('|')}]`;
-  }
-
-  function stripPaymentMarker(note) {
-    return String(note || '').replace(PAYMENT_META_RE, '').trim();
-  }
-
-  function parsePaymentMarker(note) {
-    const m = String(note || '').match(PAYMENT_META_RE);
-    if (!m) return null;
-    const out = {};
-    m[1].split('|').forEach((pair) => {
-      const idx = pair.indexOf('=');
-      if (idx === -1) return;
-      const k = pair.slice(0, idx).trim();
-      const v = decodeURIComponent(pair.slice(idx + 1));
-      if (k === 'mode') out.mode_paiement = v;
-      if (k === 'ref') out.reference_paiement = v;
-      if (k === 'tx') out.transaction_ref = v;
-      if (k === 'st') out.statut_paiement = v;
-    });
-    return out;
-  }
-
-  function normalizeOrderPayment(order) {
-    if (!order) return order;
-    const marker = parsePaymentMarker(order.note_client);
-    const mode = order.mode_paiement || (marker && marker.mode_paiement) || 'especes';
-    const statutPay =
-      order.statut_paiement ||
-      (marker && marker.statut_paiement) ||
-      (mode === 'wave' || mode === 'orange_money' ? 'en_attente' : 'non_paye');
-    const ref = order.reference_paiement || (marker && marker.reference_paiement) || null;
-    const txRef = order.transaction_ref || (marker && marker.transaction_ref) || null;
-    return {
-      ...order,
-      mode_paiement: ['wave', 'orange_money', 'especes'].includes(mode) ? mode : 'especes',
-      statut_paiement: ['paye', 'en_attente', 'non_paye'].includes(statutPay) ? statutPay : 'non_paye',
-      reference_paiement: ref,
-      transaction_ref: txRef,
-      clean_note: stripPaymentMarker(order.note_client) || null,
-    };
-  }
-
   function mapRemoteRestaurant(row) {
     if (!row) return null;
-    const localPay = safeRead(KEYS.restaurant, {}) || {};
     const def = window.APP_CONFIG.defaultRestaurant;
     return {
       ...def,
@@ -297,12 +226,6 @@ window.AppStore = (() => {
       nb_tables: row.nb_tables || 20,
       publicUrl: row.public_url || def.publicUrl,
       logo: row.logo || null,
-      wave_actif: 'wave_actif' in row ? Boolean(row.wave_actif) : ('wave_actif' in localPay ? Boolean(localPay.wave_actif) : def.wave_actif),
-      wave_numero: 'wave_numero' in row ? (row.wave_numero || '') : (localPay.wave_numero ?? def.wave_numero),
-      wave_lien_marchand: 'wave_lien_marchand' in row ? (row.wave_lien_marchand || '') : (localPay.wave_lien_marchand ?? def.wave_lien_marchand),
-      om_actif: 'om_actif' in row ? Boolean(row.om_actif) : ('om_actif' in localPay ? Boolean(localPay.om_actif) : def.om_actif),
-      om_numero: 'om_numero' in row ? (row.om_numero || '') : (localPay.om_numero ?? def.om_numero),
-      om_code_ussd: 'om_code_ussd' in row ? (row.om_code_ussd || '') : (localPay.om_code_ussd ?? def.om_code_ussd),
     };
   }
 
@@ -395,7 +318,7 @@ window.AppStore = (() => {
   async function saveRestaurantRemote(patch) {
     const { url, restaurantId } = sbCfg();
     const headers = await authHeaders({ Prefer: 'return=representation' });
-    const coreBody = {
+    const body = {
       nom: patch.nom,
       sous_titre: patch.sousTitre,
       horaires: patch.horaires,
@@ -405,31 +328,11 @@ window.AppStore = (() => {
       nb_tables: Number(patch.nb_tables) || 20,
       public_url: patch.publicUrl || undefined,
     };
-    const payBody = {
-      wave_actif: Boolean(patch.wave_actif),
-      wave_numero: (patch.wave_numero || '').trim() || null,
-      wave_lien_marchand: (patch.wave_lien_marchand || '').trim() || null,
-      om_actif: Boolean(patch.om_actif),
-      om_numero: (patch.om_numero || '').trim() || null,
-      om_code_ussd: (patch.om_code_ussd || '').trim() || null,
-    };
-
-    // Sauvegarde locale miroir pour que les réglages Wave/OM fonctionnent aussi avant migration SQL
-    saveRestaurant({ ...coreBody, sousTitre: patch.sousTitre, ...payBody });
-
-    let res = await fetch(`${url}/rest/v1/restaurants?id=eq.${restaurantId}`, {
+    const res = await fetch(`${url}/rest/v1/restaurants?id=eq.${restaurantId}`, {
       method: 'PATCH',
       headers,
-      body: JSON.stringify({ ...coreBody, ...payBody }),
+      body: JSON.stringify(body),
     });
-    if (!res.ok) {
-      // Fallback si les nouvelles colonnes Wave/OM ne sont pas encore créées dans Supabase
-      res = await fetch(`${url}/rest/v1/restaurants?id=eq.${restaurantId}`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify(coreBody),
-      });
-    }
     if (!res.ok) throw new Error('Erreur lors de la sauvegarde sur Supabase.');
     const rows = await res.json();
     if (rows[0]) remoteRestaurant = mapRemoteRestaurant(rows[0]);
@@ -543,7 +446,7 @@ window.AppStore = (() => {
   /* ---- Commandes ---- */
   function getOrders() {
     const list = safeRead(KEYS.orders, []);
-    return Array.isArray(list) ? list.map(normalizeOrderPayment) : [];
+    return Array.isArray(list) ? list : [];
   }
 
   function seedDemoOrderIfEmpty() {
@@ -561,22 +464,11 @@ window.AppStore = (() => {
     );
     if (!res.ok) throw new Error('Impossible de charger les commandes.');
     const rows = await res.json();
-    return Array.isArray(rows) ? rows.map(normalizeOrderPayment) : [];
+    return Array.isArray(rows) ? rows : [];
   }
 
-  async function createOrder({ tableNum, items, noteClient, modePaiement = 'especes', transactionRef = null }) {
-    const mode = ['wave', 'orange_money', 'especes'].includes(modePaiement) ? modePaiement : 'especes';
-    const refPaiement = generatePaymentRef(tableNum);
-    const statutPaiement = mode === 'wave' || mode === 'orange_money' ? 'en_attente' : 'non_paye';
-    const cleanNote = (noteClient || '').trim();
-    const marker = encodePaymentMarker({
-      mode_paiement: mode,
-      reference_paiement: refPaiement,
-      transaction_ref: transactionRef ? String(transactionRef).trim() : '',
-      statut_paiement: statutPaiement,
-    });
-    const noteWithMarker = mode === 'especes' ? (cleanNote || null) : (cleanNote ? `${cleanNote}\n${marker}` : marker);
-
+  async function createOrder({ tableNum, items, noteClient }) {
+    const cleanNote = (noteClient || '').trim() || null;
     const cleanItems = items.map((item) => ({
       plat_id: item.plat_id || item.id,
       variant_id: item.variant_id || null,
@@ -591,58 +483,34 @@ window.AppStore = (() => {
     // Enregistrement sécurisé côté serveur via RPC Supabase
     if (remoteReady) {
       const { url, restaurantId } = sbCfg();
-      const rpcItems = cleanItems.map((i) => ({
-        plat_id: i.plat_id,
-        variant_id: i.variant_id,
-        side: i.side,
-        quantite: i.quantite,
-      }));
       try {
-        // 1) Tentative RPC étendue (après exécution de upgrade_dashboard_paiements.sql)
-        let res = await fetch(`${url}/rest/v1/rpc/creer_commande`, {
+        const res = await fetch(`${url}/rest/v1/rpc/creer_commande`, {
           method: 'POST',
           headers: publicHeaders(),
           body: JSON.stringify({
             p_restaurant_id: restaurantId,
             p_table_num: tableNum,
-            p_items: rpcItems,
-            p_note_client: cleanNote || null,
-            p_mode_paiement: mode,
-            p_reference_paiement: refPaiement,
-            p_transaction_ref: transactionRef ? String(transactionRef).trim() : null,
+            p_items: cleanItems.map((i) => ({
+              plat_id: i.plat_id,
+              variant_id: i.variant_id,
+              side: i.side,
+              quantite: i.quantite,
+            })),
+            p_note_client: cleanNote,
           }),
         });
-        // 2) Fallback transparent vers RPC 4-paramètres (avant migration SQL)
-        if (!res.ok) {
-          res = await fetch(`${url}/rest/v1/rpc/creer_commande`, {
-            method: 'POST',
-            headers: publicHeaders(),
-            body: JSON.stringify({
-              p_restaurant_id: restaurantId,
-              p_table_num: tableNum,
-              p_items: rpcItems,
-              p_note_client: noteWithMarker,
-            }),
-          });
-        }
         if (res.ok) {
           const row = await res.json();
           if (channel) channel.postMessage({ key: KEYS.orders, at: Date.now(), remote: true });
-          return normalizeOrderPayment({
-            ...row,
-            mode_paiement: row.mode_paiement || mode,
-            reference_paiement: row.reference_paiement || refPaiement,
-            transaction_ref: row.transaction_ref || (transactionRef ? String(transactionRef).trim() : null),
-            statut_paiement: row.statut_paiement || statutPaiement,
-          });
+          return row;
         }
       } catch (err) {
         console.warn('Fallback local pour la commande :', err);
       }
     }
 
-    // Secours local pour ne jamais bloquer la commande WhatsApp / Mobile Money
-    const orders = safeRead(KEYS.orders, []);
+    // Secours local pour ne jamais bloquer la commande WhatsApp
+    const orders = getOrders();
     const lastNum = orders.reduce((max, o) => Math.max(max, Number(o.numero_commande) || 100), 100);
     const order = {
       id: `cmd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -651,78 +519,21 @@ window.AppStore = (() => {
       items_json: cleanItems,
       total_fcfa: totalFcfa,
       statut: 'en_attente',
-      note_client: cleanNote || null,
-      mode_paiement: mode,
-      statut_paiement: statutPaiement,
-      reference_paiement: refPaiement,
-      transaction_ref: transactionRef ? String(transactionRef).trim() : null,
+      note_client: cleanNote,
       created_at: new Date().toISOString(),
     };
     orders.unshift(order);
     safeWrite(KEYS.orders, orders);
-    return normalizeOrderPayment(order);
-  }
-
-  async function declarePayment(order, { transactionRef, modePaiement }) {
-    const mode = modePaiement || order.mode_paiement || 'especes';
-    const tx = (transactionRef || '').trim() || null;
-    const statutPay = mode === 'especes' ? 'non_paye' : (order.statut_paiement === 'paye' ? 'paye' : 'en_attente');
-
-    if (remoteReady && order.id && !String(order.id).startsWith('cmd-')) {
-      const { url } = sbCfg();
-      try {
-        await fetch(`${url}/rest/v1/rpc/declarer_paiement_commande`, {
-          method: 'POST',
-          headers: publicHeaders(),
-          body: JSON.stringify({
-            p_commande_id: order.id,
-            p_reference_paiement: order.reference_paiement,
-            p_transaction_ref: tx,
-            p_mode_paiement: mode,
-          }),
-        });
-      } catch {
-        // ignore if SQL migration not applied yet
-      }
-    } else {
-      const orders = safeRead(KEYS.orders, []);
-      const idx = orders.findIndex((o) => o.id === order.id);
-      if (idx !== -1) {
-        orders[idx] = {
-          ...orders[idx],
-          mode_paiement: mode,
-          statut_paiement: statutPay,
-          transaction_ref: tx,
-          updated_at: new Date().toISOString(),
-        };
-        safeWrite(KEYS.orders, orders);
-      }
-    }
-
-    return normalizeOrderPayment({
-      ...order,
-      mode_paiement: mode,
-      statut_paiement: statutPay,
-      transaction_ref: tx,
-    });
+    return order;
   }
 
   function updateOrderStatus(orderId, nextStatus) {
-    const orders = safeRead(KEYS.orders, []);
+    const orders = getOrders();
     const idx = orders.findIndex((o) => o.id === orderId);
     if (idx === -1) return null;
     orders[idx] = { ...orders[idx], statut: nextStatus, updated_at: new Date().toISOString() };
     safeWrite(KEYS.orders, orders);
-    return normalizeOrderPayment(orders[idx]);
-  }
-
-  function updateOrderPaymentLocal(orderId, patch) {
-    const orders = safeRead(KEYS.orders, []);
-    const idx = orders.findIndex((o) => o.id === orderId);
-    if (idx === -1) return null;
-    orders[idx] = { ...orders[idx], ...patch, updated_at: new Date().toISOString() };
-    safeWrite(KEYS.orders, orders);
-    return normalizeOrderPayment(orders[idx]);
+    return orders[idx];
   }
 
   async function updateOrderStatusRemote(orderId, nextStatus) {
@@ -734,40 +545,7 @@ window.AppStore = (() => {
       body: JSON.stringify({ statut: nextStatus }),
     });
     if (!res.ok) throw new Error('Mise à jour du statut impossible.');
-    return normalizeOrderPayment((await res.json())[0]);
-  }
-
-  async function updateOrderPaymentRemote(orderId, { statut_paiement, transaction_ref }, currentOrder = null) {
-    const { url } = sbCfg();
-    const headers = await authHeaders({ Prefer: 'return=representation' });
-    const body = { statut_paiement };
-    if (transaction_ref !== undefined) body.transaction_ref = transaction_ref || null;
-
-    let res = await fetch(`${url}/rest/v1/commandes?id=eq.${orderId}`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify(body),
-    });
-
-    if (!res.ok && currentOrder) {
-      // Fallback via marqueur dans note_client si les colonnes de paiement ne sont pas encore créées
-      const marker = encodePaymentMarker({
-        mode_paiement: currentOrder.mode_paiement,
-        reference_paiement: currentOrder.reference_paiement,
-        transaction_ref: transaction_ref !== undefined ? transaction_ref : currentOrder.transaction_ref,
-        statut_paiement,
-      });
-      const baseNote = stripPaymentMarker(currentOrder.clean_note || currentOrder.note_client);
-      const nextNote = baseNote ? `${baseNote}\n${marker}` : marker;
-      res = await fetch(`${url}/rest/v1/commandes?id=eq.${orderId}`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({ note_client: nextNote }),
-      });
-    }
-
-    if (!res.ok) throw new Error('Mise à jour du paiement impossible.');
-    return normalizeOrderPayment((await res.json())[0]);
+    return (await res.json())[0];
   }
 
   async function deleteOrderRemote(orderId) {
@@ -785,28 +563,19 @@ window.AppStore = (() => {
   }
 
   function buildWhatsAppUrl(order, restaurant) {
-    const o = normalizeOrderPayment(order);
     const phone = String(restaurant.whatsapp || '+2250172134141').replace(/[^\d]/g, '');
-    const payLabel = PAYMENT_LABELS[o.mode_paiement] || 'À la table';
     const lines = [
-      `*Nouvelle commande #${o.numero_commande} — ${restaurant.nom}*`,
-      `📍 *Table ${o.table_num}*`,
+      `*Nouvelle commande #${order.numero_commande} — ${restaurant.nom}*`,
+      `📍 *Table ${order.table_num}*`,
       '',
-      ...(o.items_json || []).map(
+      ...(order.items_json || []).map(
         (i) => `• ${i.quantite}x ${i.nom} — ${formatFCFA(i.sous_total_fcfa)}`
       ),
     ];
-    if (o.clean_note) {
-      lines.push('', `📝 Note : ${o.clean_note}`);
+    if (order.note_client) {
+      lines.push('', `📝 Note : ${order.note_client}`);
     }
-    lines.push('', `*Total : ${formatFCFA(o.total_fcfa)}*`);
-    if (o.mode_paiement === 'wave' || o.mode_paiement === 'orange_money') {
-      lines.push(`💳 Paiement : *${payLabel}*${o.statut_paiement === 'paye' ? ' (Confirmé)' : ' (Envoyé — à vérifier)'}`);
-      if (o.reference_paiement) lines.push(`🔖 Réf : ${o.reference_paiement}`);
-      if (o.transaction_ref) lines.push(`🧾 ID transaction : ${o.transaction_ref}`);
-    } else {
-      lines.push(`💵 Paiement : ${payLabel}`);
-    }
+    lines.push('', `*Total : ${formatFCFA(order.total_fcfa)}*`);
     return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
   }
 
@@ -863,7 +632,7 @@ window.AppStore = (() => {
           if (msg.event === 'postgres_changes' && msg.payload && msg.payload.data) {
             const data = msg.payload.data;
             if (data.type === 'INSERT' && data.record && typeof onInsert === 'function') {
-              onInsert(normalizeOrderPayment(data.record));
+              onInsert(data.record);
             } else if (typeof onChange === 'function') {
               onChange(data);
             }
@@ -912,8 +681,6 @@ window.AppStore = (() => {
 
   return {
     KEYS,
-    PAYMENT_LABELS,
-    PAYMENT_STATUS_LABELS,
     sbCfg,
     isRemoteReady,
     loadRemoteMenu,
@@ -937,12 +704,8 @@ window.AppStore = (() => {
     fetchAdminOrders,
     seedDemoOrderIfEmpty,
     createOrder,
-    declarePayment,
-    normalizeOrderPayment,
     updateOrderStatus,
-    updateOrderPaymentLocal,
     updateOrderStatusRemote,
-    updateOrderPaymentRemote,
     deleteOrderRemote,
     clearOrders,
     buildWhatsAppUrl,

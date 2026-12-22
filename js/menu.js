@@ -15,7 +15,6 @@
     getPlats,
     seedDemoOrderIfEmpty,
     createOrder,
-    declarePayment,
     buildWhatsAppUrl,
     subscribe,
   } = window.AppStore;
@@ -32,8 +31,6 @@
     selectedVariant: {}, // { [platId]: variantId }
     selectedSide: {},    // { [platId]: 'Alloco' | ... }
     cart: {},            // { [cartKey]: { platId, variantId, side, quantite } }
-    paymentMethod: 'wave', // 'wave' | 'orange_money' | 'especes'
-    pendingOrder: null,
     lastOrder: null,
     lastWhatsAppUrl: '',
   };
@@ -431,103 +428,6 @@
     }
   }
 
-  function getAvailablePaymentMethods() {
-    const r = state.restaurant || {};
-    const list = [];
-    if (r.wave_actif !== false) {
-      list.push({
-        id: 'wave',
-        name: 'Wave',
-        sub: 'Paiement mobile direct',
-        badge: 'W',
-      });
-    }
-    if (r.om_actif !== false) {
-      list.push({
-        id: 'orange_money',
-        name: 'Orange Money',
-        sub: 'Paiement mobile direct',
-        badge: 'OM',
-      });
-    }
-    list.push({
-      id: 'especes',
-      name: 'À la table / WhatsApp',
-      sub: 'Paiement espèces à la réception',
-      badge: 'WA',
-    });
-    return list;
-  }
-
-  function renderPaymentMethods() {
-    const listEl = $('payment-method-list');
-    if (!listEl) return;
-    const methods = getAvailablePaymentMethods();
-    if (!methods.some((m) => m.id === state.paymentMethod)) {
-      state.paymentMethod = methods[0].id;
-    }
-
-    listEl.innerHTML = methods
-      .map(
-        (m) => `
-        <button
-          type="button"
-          class="pay-method-card is-${m.id} ${state.paymentMethod === m.id ? 'active' : ''}"
-          data-pay-method="${m.id}"
-          role="radio"
-          aria-checked="${state.paymentMethod === m.id ? 'true' : 'false'}"
-        >
-          <span class="pay-method-icon">${escapeHtml(m.badge)}</span>
-          <span class="pay-method-meta">
-            <strong>${escapeHtml(m.name)}</strong>
-            <span>${escapeHtml(m.sub)}</span>
-          </span>
-          <span class="pay-method-radio" aria-hidden="true"></span>
-        </button>
-      `
-      )
-      .join('');
-
-    listEl.querySelectorAll('[data-pay-method]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.paymentMethod = btn.dataset.payMethod;
-        renderPaymentMethods();
-        updateConfirmButtonLabel();
-      });
-    });
-
-    updateConfirmButtonLabel();
-  }
-
-  function updateConfirmButtonLabel() {
-    const btn = $('btn-confirm-order');
-    if (!btn) return;
-    btn.classList.remove('is-wave', 'is-om');
-    if (state.paymentMethod === 'wave') {
-      btn.classList.add('is-wave');
-      btn.innerHTML = 'Payer avec Wave';
-    } else if (state.paymentMethod === 'orange_money') {
-      btn.classList.add('is-om');
-      btn.innerHTML = 'Payer avec Orange Money';
-    } else {
-      btn.innerHTML = `
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-        </svg>
-        Commander sur WhatsApp
-      `;
-    }
-  }
-
-  async function copyText(text, successMsg) {
-    try {
-      await navigator.clipboard.writeText(String(text));
-      showToast(successMsg);
-    } catch {
-      showToast(String(text));
-    }
-  }
-
   function renderCartModal() {
     const { items, total } = getCartTotals();
     $('cart-modal-title').textContent = `Votre commande · Table ${state.tableNum}`;
@@ -564,149 +464,6 @@
     $('cart-modal-items').querySelectorAll('[data-modal-dec]').forEach((b) =>
       b.addEventListener('click', () => changeCartKeyQty(b.dataset.modalDec, -1))
     );
-
-    renderPaymentMethods();
-  }
-
-  function openPaymentModal(order) {
-    state.pendingOrder = order;
-    const r = state.restaurant || {};
-    const isWave = order.mode_paiement === 'wave';
-    const amountNum = Math.round(Number(order.total_fcfa) || 0);
-    const head = $('pay-modal-head');
-    head.classList.toggle('is-wave', isWave);
-    head.classList.toggle('is-om', !isWave);
-
-    $('pay-modal-title').textContent = isWave ? 'Paiement Wave' : 'Paiement Orange Money';
-    $('pay-modal-sub').textContent = `Commande #${order.numero_commande} · Table ${order.table_num}`;
-    $('pay-modal-amount').textContent = formatFCFA(amountNum);
-    $('pay-modal-ref').textContent = order.reference_paiement || `PD-T${order.table_num}-${order.numero_commande}`;
-    $('pay-tx-ref').value = '';
-
-    const box = $('pay-provider-box');
-    if (isWave) {
-      const waveNum = (r.wave_numero || r.telephone || '07 00 99 18 38').trim();
-      const rawLink = (r.wave_lien_marchand || '').trim();
-      let waveUrl = '';
-      if (/^https?:\/\//i.test(rawLink)) {
-        try {
-          const u = new URL(rawLink);
-          if (!u.searchParams.has('amount')) u.searchParams.set('amount', String(amountNum));
-          waveUrl = u.toString();
-        } catch {
-          waveUrl = rawLink;
-        }
-      }
-      box.innerHTML = `
-        ${
-          waveUrl
-            ? `<a href="${escapeHtml(waveUrl)}" target="_blank" rel="noopener noreferrer" class="pay-launch-btn is-wave">
-                 Ouvrir Wave &amp; payer ${formatFCFA(amountNum)}
-               </a>`
-            : ''
-        }
-        <div class="pay-info-line">
-          <div>
-            <span class="pay-info-label">Numéro Wave du restaurant</span>
-            <strong class="pay-info-val tabular">${escapeHtml(waveNum)}</strong>
-          </div>
-          <button type="button" class="pay-copy-btn" data-copy-val="${escapeHtml(waveNum.replace(/\s+/g, ''))}">Copier</button>
-        </div>
-        <div class="pay-info-line">
-          <div>
-            <span class="pay-info-label">Montant exact</span>
-            <strong class="pay-info-val tabular">${amountNum} FCFA</strong>
-          </div>
-          <button type="button" class="pay-copy-btn" data-copy-val="${amountNum}">Copier</button>
-        </div>
-        <p class="pay-steps">
-          Ouvrez votre application <strong>Wave</strong>, envoyez <strong>${formatFCFA(amountNum)}</strong> au numéro ci-dessus${waveUrl ? ' ou utilisez le bouton direct' : ''}, puis appuyez sur <strong>« J’ai payé »</strong>.
-        </p>
-      `;
-    } else {
-      const omNum = (r.om_numero || r.telephone || '07 00 99 18 38').trim();
-      const rawUssd = (r.om_code_ussd || '').trim();
-      const resolvedUssd = rawUssd
-        ? rawUssd.replace(/\{montant\}|\{amount\}/gi, String(amountNum))
-        : '';
-      const ussdHref = resolvedUssd
-        ? `tel:${resolvedUssd.replace(/#/g, '%23')}`
-        : 'tel:%23144%23';
-
-      box.innerHTML = `
-        <a href="${ussdHref}" class="pay-launch-btn is-om">
-          ${resolvedUssd ? `Composer ${escapeHtml(resolvedUssd)}` : 'Ouvrir Orange Money (#144#)'}
-        </a>
-        <div class="pay-info-line">
-          <div>
-            <span class="pay-info-label">Numéro Orange Money</span>
-            <strong class="pay-info-val tabular">${escapeHtml(omNum)}</strong>
-          </div>
-          <button type="button" class="pay-copy-btn" data-copy-val="${escapeHtml(omNum.replace(/\s+/g, ''))}">Copier</button>
-        </div>
-        <div class="pay-info-line">
-          <div>
-            <span class="pay-info-label">Montant exact</span>
-            <strong class="pay-info-val tabular">${amountNum} FCFA</strong>
-          </div>
-          <button type="button" class="pay-copy-btn" data-copy-val="${amountNum}">Copier</button>
-        </div>
-        <p class="pay-steps">
-          Validez votre transfert <strong>Orange Money</strong> de <strong>${formatFCFA(amountNum)}</strong>, saisissez l’ID reçu par SMS si vous l’avez, puis confirmez ci-dessous.
-        </p>
-      `;
-    }
-
-    box.querySelectorAll('[data-copy-val]').forEach((btn) => {
-      btn.addEventListener('click', () => copyText(btn.dataset.copyVal, 'Copié !'));
-    });
-
-    openModal('payment-modal');
-  }
-
-  function showConfirmModal(order) {
-    const waUrl = buildWhatsAppUrl(order, state.restaurant);
-    state.lastOrder = order;
-    state.lastWhatsAppUrl = waUrl;
-
-    $('confirm-order-num').textContent = `Commande #${order.numero_commande} · Table ${order.table_num}`;
-    $('confirm-order-total').textContent = formatFCFA(order.total_fcfa);
-
-    const badge = $('confirm-pay-badge');
-    if (badge) {
-      badge.classList.remove('hidden', 'is-wave', 'is-om', 'is-table');
-      if (order.mode_paiement === 'wave') {
-        badge.classList.add('is-wave');
-        badge.textContent = `Wave · Réf. ${order.reference_paiement || ''}${order.transaction_ref ? ` · ID ${order.transaction_ref}` : ''}`;
-      } else if (order.mode_paiement === 'orange_money') {
-        badge.classList.add('is-om');
-        badge.textContent = `Orange Money · Réf. ${order.reference_paiement || ''}${order.transaction_ref ? ` · ID ${order.transaction_ref}` : ''}`;
-      } else {
-        badge.classList.add('is-table');
-        badge.textContent = 'Paiement à la table (Espèces)';
-      }
-    }
-
-    $('confirm-wa-link').href = waUrl;
-    openModal('confirm-modal');
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
-  }
-
-  async function finalizeMobilePayment(fallbackToTable = false) {
-    if (!state.pendingOrder) return;
-    const btn = fallbackToTable ? $('btn-pay-fallback-table') : $('btn-pay-confirm-sent');
-    btn.disabled = true;
-    try {
-      const updated = await declarePayment(state.pendingOrder, {
-        transactionRef: fallbackToTable ? '' : $('pay-tx-ref').value.trim(),
-        modePaiement: fallbackToTable ? 'especes' : state.pendingOrder.mode_paiement,
-      });
-      state.pendingOrder = null;
-      closeModal('payment-modal');
-      showConfirmModal(updated);
-    } finally {
-      btn.disabled = false;
-    }
   }
 
   function renderTablePicker() {
@@ -742,8 +499,11 @@
         tableNum: state.tableNum,
         items,
         noteClient: $('order-note').value,
-        modePaiement: state.paymentMethod,
       });
+
+      const waUrl = buildWhatsAppUrl(order, state.restaurant);
+      state.lastOrder = order;
+      state.lastWhatsAppUrl = waUrl;
 
       state.cart = {};
       saveCart();
@@ -752,11 +512,12 @@
       renderCartBar();
       closeModal('cart-modal');
 
-      if (order.mode_paiement === 'wave' || order.mode_paiement === 'orange_money') {
-        openPaymentModal(order);
-      } else {
-        showConfirmModal(order);
-      }
+      $('confirm-order-num').textContent = `Commande #${order.numero_commande} · Table ${order.table_num}`;
+      $('confirm-order-total').textContent = formatFCFA(order.total_fcfa);
+      $('confirm-wa-link').href = waUrl;
+      openModal('confirm-modal');
+
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
       showToast(err.message || 'Impossible d’enregistrer la commande');
     } finally {
@@ -788,8 +549,6 @@
     });
 
     $('btn-confirm-order').addEventListener('click', submitOrder);
-    $('btn-pay-confirm-sent').addEventListener('click', () => finalizeMobilePayment(false));
-    $('btn-pay-fallback-table').addEventListener('click', () => finalizeMobilePayment(true));
 
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
@@ -824,7 +583,7 @@
   renderCartBar();
   bindEvents();
 
-  // Synchronisation silencieuse avec Supabase (prix, disponibilités, photos, paiements en direct)
+  // Synchronisation silencieuse avec Supabase (prix, disponibilités, photos en direct)
   loadRemoteMenu().then((loaded) => {
     if (!loaded) return;
     state.restaurant = getRestaurant();
