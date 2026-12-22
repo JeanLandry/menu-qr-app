@@ -23,6 +23,7 @@
     restaurant: getRestaurant(),
     plats: getPlats(),
     tableNum: 1,
+    tableLocked: false,
     activeCategory: 'all',
     searchQuery: '',
     selectedVariant: {}, // { [platId]: variantId }
@@ -70,8 +71,10 @@
       if (m) raw = Number(m[1]);
     }
     if (Number.isInteger(raw) && raw >= 1 && raw <= maxTables) {
+      state.tableLocked = true;
       return raw;
     }
+    state.tableLocked = false;
     return 1;
   }
 
@@ -213,6 +216,12 @@
     $('brand-name').textContent = state.restaurant.nom;
     $('brand-sub').textContent = state.restaurant.sousTitre || "Saveurs d'ici et d'ailleurs";
     $('table-badge-label').textContent = `Table ${state.tableNum}`;
+    const badgeBtn = $('btn-table-badge');
+    if (badgeBtn) {
+      badgeBtn.disabled = state.tableLocked;
+      badgeBtn.style.cursor = state.tableLocked ? 'default' : 'pointer';
+      badgeBtn.setAttribute('aria-label', state.tableLocked ? `Table ${state.tableNum}` : 'Changer de numéro de table');
+    }
 
     const infoHoraires = $('info-horaires');
     if (infoHoraires) infoHoraires.textContent = state.restaurant.horaires || 'Petit-déj 7h–10h · Déj & Dîner dès 11h';
@@ -515,6 +524,7 @@
 
   function bindEvents() {
     $('btn-table-badge').addEventListener('click', () => {
+      if (state.tableLocked) return;
       renderTablePicker();
       openModal('table-modal');
     });

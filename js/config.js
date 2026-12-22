@@ -11,6 +11,8 @@ window.APP_CONFIG = {
   supabaseUrl: '', // ex: 'https://xxxxx.supabase.co'
   supabaseAnonKey: '', // ex: 'eyJ...'
   restaurantId: 'petit-dakar-vridi',
+  // Empreinte SHA-256 salée du code d'accès réservé à l'administration (/admin)
+  adminAuthHash: 'a5699234fdfcb5fcf334e9f986aa072a415336f5f8376e6e207ea472fff77c34',
 
   defaultRestaurant: {
     nom: 'Petit Dakar - Vridi',

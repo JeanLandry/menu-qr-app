@@ -189,6 +189,30 @@
           </div>
         </form>
       </div>
+
+      <div class="admin-panel" style="margin-top:16px;">
+        <h2 class="section-title" style="font-size:18px;margin-bottom:6px;">Sécurité — Code d’accès</h2>
+        <p style="margin:0 0 14px;font-size:13px;color:var(--ink-secondary);">
+          Modifiez le code privé réservé à la direction pour déverrouiller cet espace.
+        </p>
+        <form id="pin-form" class="settings-form">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <label class="field-label">
+              Code actuel
+              <input id="pin-current" type="password" inputmode="numeric" class="field-input" required />
+            </label>
+            <label class="field-label">
+              Nouveau code (min. 4 caractères)
+              <input id="pin-new" type="password" inputmode="numeric" minlength="4" class="field-input" required />
+            </label>
+          </div>
+          <div>
+            <button type="submit" class="btn-status" style="flex:0 0 auto;padding:10px 18px;">
+              Mettre à jour le code
+            </button>
+          </div>
+        </form>
+      </div>
     </section>
   </div>
 

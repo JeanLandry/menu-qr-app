@@ -1792,4 +1792,112 @@ a {
   word-break: break-all;
 }
 
+/* ============================================================================
+   ÉCRAN DE VERROUILLAGE /admin (Accès réservé à la direction)
+   ============================================================================ */
+
+.lock-screen {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at top, #241F18 0%, #141210 65%);
+}
+
+.lock-card {
+  width: 100%;
+  max-width: 390px;
+  background: #FFFFFF;
+  color: var(--ink);
+  border-radius: 20px;
+  padding: 32px 26px 26px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  border: 1.5px solid rgba(212, 154, 26, 0.45);
+}
+
+.lock-monogram {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 16px;
+  background: #141210;
+  color: #F5C95B;
+  border: 1.5px solid #D49A1A;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.lock-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.lock-sub {
+  margin: 6px 0 22px;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+
+.lock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.lock-input {
+  text-align: center;
+  font-size: 18px;
+  letter-spacing: 0.2em;
+  font-weight: 700;
+  padding: 12px;
+}
+
+.lock-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #FEE2E2;
+  color: #991B1B;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.lock-btn {
+  width: 100%;
+  padding: 12px 16px;
+  font-size: 14px;
+  background: #141210;
+  border-color: #141210;
+  color: #F5C95B;
+}
+
+.lock-btn:hover {
+  background: #27221C;
+  border-color: #27221C;
+}
+
+.lock-back {
+  display: inline-block;
+  margin-top: 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-decoration: underline;
+}
+
+.lock-back:hover {
+  color: var(--ink);
+}
+
+
 

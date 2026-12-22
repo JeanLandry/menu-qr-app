@@ -474,6 +474,38 @@
       showToast('Paramètres enregistrés & synchronisés');
     });
 
+    const lockBtn = $('btn-lock-admin');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', lockAdmin);
+    }
+
+    const pinForm = $('pin-form');
+    if (pinForm) {
+      pinForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cur = $('pin-current').value.trim();
+        const next = $('pin-new').value.trim();
+        if (next.length < 4) {
+          showToast('Le nouveau code doit contenir au moins 4 caractères');
+          return;
+        }
+        const curHash = await hashPin(cur);
+        if (curHash !== getActivePinHash()) {
+          showToast('Code actuel incorrect');
+          return;
+        }
+        const nextHash = await hashPin(next);
+        try {
+          localStorage.setItem(PIN_HASH_STORAGE_KEY, nextHash);
+          $('pin-current').value = '';
+          $('pin-new').value = '';
+          showToast('Code d’accès mis à jour');
+        } catch {
+          showToast('Impossible de sauvegarder le nouveau code');
+        }
+      });
+    }
+
     subscribe(({ key }) => {
       if (key === KEYS.orders) {
         const count = getOrders().length;
@@ -493,12 +525,119 @@
     });
   }
 
-  seedDemoOrderIfEmpty();
-  state.lastKnownCount = getOrders().length;
-  renderBrand();
-  renderOrders();
-  renderMenuManager();
-  fillSettingsForm();
-  fillQrControls();
-  bindEvents();
+  /* ---- Sécurité / verrouillage /admin ---- */
+  const AUTH_SESSION_KEY = 'mqr_pdv_admin_auth_v1';
+  const PIN_HASH_STORAGE_KEY = 'mqr_pdv_admin_pin_hash_v1';
+  const FAILS_KEY = 'mqr_pdv_admin_fails_v1';
+  const LOCK_UNTIL_KEY = 'mqr_pdv_admin_lock_until_v1';
+  let dashboardBooted = false;
+
+  async function hashPin(pin) {
+    const data = new TextEncoder().encode(`mqr-pdv-${String(pin).trim()}`);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  function getActivePinHash() {
+    try {
+      return localStorage.getItem(PIN_HASH_STORAGE_KEY) || window.APP_CONFIG.adminAuthHash;
+    } catch {
+      return window.APP_CONFIG.adminAuthHash;
+    }
+  }
+
+  function unlockAdmin() {
+    try {
+      sessionStorage.setItem(AUTH_SESSION_KEY, 'ok');
+      sessionStorage.removeItem(FAILS_KEY);
+      sessionStorage.removeItem(LOCK_UNTIL_KEY);
+    } catch {
+      // ignorer
+    }
+    $('admin-lock').classList.add('hidden');
+    $('admin-protected').classList.remove('hidden');
+    if (!dashboardBooted) {
+      dashboardBooted = true;
+      seedDemoOrderIfEmpty();
+      state.lastKnownCount = getOrders().length;
+      renderBrand();
+      renderOrders();
+      renderMenuManager();
+      fillSettingsForm();
+      fillQrControls();
+      bindEvents();
+    }
+  }
+
+  function lockAdmin() {
+    try {
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+    } catch {
+      // ignorer
+    }
+    $('admin-protected').classList.add('hidden');
+    $('admin-lock').classList.remove('hidden');
+    $('lock-pin').value = '';
+    $('lock-error').classList.add('hidden');
+    $('lock-pin').focus();
+  }
+
+  function setupAuthGate() {
+    try {
+      if (sessionStorage.getItem(AUTH_SESSION_KEY) === 'ok') {
+        unlockAdmin();
+        return;
+      }
+    } catch {
+      // ignorer
+    }
+
+    const form = $('lock-form');
+    const pinInput = $('lock-pin');
+    const errEl = $('lock-error');
+
+    const showErr = (msg) => {
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.classList.add('hidden');
+
+      const lockUntil = Number(sessionStorage.getItem(LOCK_UNTIL_KEY) || 0);
+      if (lockUntil > Date.now()) {
+        const secs = Math.ceil((lockUntil - Date.now()) / 1000);
+        showErr(`Trop d’essais. Réessayez dans ${secs} s.`);
+        return;
+      }
+
+      if (!window.crypto || !crypto.subtle) {
+        showErr('Navigateur non compatible (HTTPS requis).');
+        return;
+      }
+
+      const entered = pinInput.value.trim();
+      const enteredHash = await hashPin(entered);
+      if (enteredHash === getActivePinHash()) {
+        unlockAdmin();
+        return;
+      }
+
+      const fails = Number(sessionStorage.getItem(FAILS_KEY) || 0) + 1;
+      sessionStorage.setItem(FAILS_KEY, String(fails));
+      pinInput.value = '';
+      if (fails >= 5) {
+        sessionStorage.setItem(LOCK_UNTIL_KEY, String(Date.now() + 15000));
+        sessionStorage.setItem(FAILS_KEY, '0');
+        showErr('5 essais incorrects. Patientez 15 secondes.');
+      } else {
+        showErr(`Code incorrect (${fails}/5).`);
+      }
+    });
+  }
+
+  setupAuthGate();
 })();

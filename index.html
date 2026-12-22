@@ -38,20 +38,6 @@
             </svg>
             <span id="table-badge-label">Table 1</span>
           </button>
-
-          <a
-            href="/admin"
-            class="icon-link"
-            title="Ouvrir le tableau de bord /admin et QR Codes"
-            aria-label="Tableau de bord administrateur"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-              <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-            </svg>
-          </a>
         </div>
       </div>
 
@@ -90,7 +76,7 @@
     <main id="menu-content" class="menu-content"></main>
 
     <footer class="footer-note">
-      Prix en francs CFA · Tél. <a id="footer-tel" href="tel:+2250700991838">07 00 99 18 38</a> · <a href="/admin">Espace /admin &amp; QR Codes</a>
+      Prix en francs CFA · Tél. <a id="footer-tel" href="tel:+2250700991838">07 00 99 18 38</a>
     </footer>
   </div>
 
@@ -164,16 +150,16 @@
         <p id="confirm-order-num" style="margin:0;font-weight:800;font-size:17px;">Commande #102 · Table 1</p>
         <p id="confirm-order-total" class="tabular" style="margin:0;color:var(--accent);font-weight:800;font-size:20px;">0 FCFA</p>
         <p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">
-          Votre commande est enregistrée. Si WhatsApp ne s’est pas ouvert automatiquement, appuyez ci-dessous.
+          Appuyez ci-dessous pour envoyer votre commande sur WhatsApp si la fenêtre ne s’est pas ouverte automatiquement.
         </p>
       </div>
       <div class="modal-footer">
         <a id="confirm-wa-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary-full">
           Ouvrir WhatsApp maintenant
         </a>
-        <a href="/admin" class="btn-secondary-full">
-          Voir dans le tableau de bord /admin
-        </a>
+        <button type="button" class="btn-secondary-full" data-close="confirm-modal">
+          Retour au menu
+        </button>
       </div>
     </div>
   </div>
