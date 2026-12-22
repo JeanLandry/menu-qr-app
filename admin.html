@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tableau de bord /admin — Petit Dakar - Vridi</title>
-  <meta name="description" content="Suivi en temps réel des commandes clients par numéro de table, gestion des plats, QR Codes imprimables et paramètres WhatsApp." />
+  <meta name="description" content="Espace d'administration réservé à la direction de Petit Dakar - Vridi." />
+  <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23141210'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='26' font-weight='700' fill='%23D49A1A'%3EPD%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,14 +13,47 @@
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body>
-  <div class="admin-shell">
+  <!-- Écran de verrouillage (accès réservé à la direction) -->
+  <section id="admin-lock" class="lock-screen" aria-labelledby="lock-title">
+    <div class="lock-card">
+      <div class="lock-monogram" aria-hidden="true">PD</div>
+      <h1 id="lock-title" class="lock-title">Espace réservé</h1>
+      <p class="lock-sub">
+        Accès privé réservé à la direction de <strong>Petit Dakar - Vridi</strong>.
+      </p>
+
+      <form id="lock-form" class="lock-form" autocomplete="off">
+        <label class="field-label" for="lock-pin">
+          Code d’accès administrateur
+          <input
+            id="lock-pin"
+            type="password"
+            inputmode="numeric"
+            autocomplete="current-password"
+            class="field-input lock-input"
+            placeholder="Entrez votre code"
+            required
+          />
+        </label>
+        <p id="lock-error" class="lock-error hidden" role="alert"></p>
+        <button id="lock-submit" type="submit" class="btn-status primary lock-btn">
+          Déverrouiller l’espace
+        </button>
+      </form>
+
+      <a href="/?table=1" class="lock-back">Retour au menu client</a>
+    </div>
+  </section>
+
+  <!-- Tableau de bord protégé (masqué tant que non déverrouillé) -->
+  <div id="admin-protected" class="admin-shell hidden">
     <header class="admin-header print-hidden">
       <div class="admin-header-inner">
         <div class="brand">
           <div id="admin-brand-mark" class="brand-mark" aria-hidden="true">PD</div>
           <div class="brand-text">
             <h1 class="brand-name">Tableau de bord</h1>
-            <p id="admin-brand-name" class="brand-sub">Petit Dakar - Vridi · /admin</p>
+            <p id="admin-brand-name" class="brand-sub">Petit Dakar - Vridi · Privé</p>
           </div>
         </div>
 
@@ -35,7 +69,10 @@
             <span class="badge-dot"></span>
             En direct
           </span>
-          <a href="/?table=5" class="link-btn">Voir le menu (Table 5)</a>
+          <a href="/?table=5" class="link-btn">Voir le menu</a>
+          <button id="btn-lock-admin" type="button" class="link-btn" style="color:#991B1B;border-color:#FECACA;">
+            Verrouiller
+          </button>
         </div>
       </div>
     </header>
