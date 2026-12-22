@@ -2298,14 +2298,11 @@
 
   /* ---- Sécurité des suppressions & annulations (Code Patronne SHA-256) ---- */
   function activeDeletePinHash() {
+    const fallback = window.APP_CONFIG.deletePinHash || window.APP_CONFIG.adminAuthHash;
     try {
-      return (
-        localStorage.getItem(DELETE_PIN_HASH_KEY) ||
-        localStorage.getItem(PIN_HASH_KEY) ||
-        window.APP_CONFIG.adminAuthHash
-      );
+      return localStorage.getItem(DELETE_PIN_HASH_KEY) || fallback;
     } catch {
-      return window.APP_CONFIG.adminAuthHash;
+      return fallback;
     }
   }
 

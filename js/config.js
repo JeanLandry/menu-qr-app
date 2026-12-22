@@ -13,6 +13,8 @@ window.APP_CONFIG = {
   restaurantId: '11111111-1111-4111-8111-111111111111',
   // Empreinte SHA-256 salée du code d'accès réservé à l'administration (/admin)
   adminAuthHash: 'a5699234fdfcb5fcf334e9f986aa072a415336f5f8376e6e207ea472fff77c34',
+  // Empreinte SHA-256 salée du code requis pour supprimer/annuler une commande
+  deletePinHash: '7a5d8e6cfb3d7cba6ca8db2d113fe85969d666d081bf4a5f07743b9a2f63c0c1',
 
   defaultRestaurant: {
     nom: 'Petit Dakar - Vridi',
