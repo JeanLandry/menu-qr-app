@@ -180,13 +180,68 @@
     }
   }
 
+  function pickFrenchVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    const frVoices = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('fr'));
+    if (!frVoices.length) return null;
+    // Préfère une voix française naturelle (Microsoft Denise/Henri, Google français, etc.)
+    return (
+      frVoices.find((v) => /natural|online|google|denise|henri|hortense|julie|thomas|amelie/i.test(v.name)) ||
+      frVoices.find((v) => String(v.lang || '').toLowerCase() === 'fr-fr') ||
+      frVoices[0]
+    );
+  }
+
+  function speakText(text, { cancelPending = false } = {}) {
+    if (!state.notifEnabled) return;
+    // Bridge natif éventuel si l'app tourne dans un WebView Android avec TextToSpeech
+    if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
+      try {
+        window.AndroidTTS.speak(String(text));
+        return;
+      } catch {
+        // fallback Web Speech API
+      }
+    }
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+    try {
+      if (cancelPending) window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(String(text));
+      utter.lang = 'fr-FR';
+      utter.rate = 0.95;
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
+      const frVoice = pickFrenchVoice();
+      if (frVoice) utter.voice = frVoice;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // synthèse vocale bloquée ou indisponible
+    }
+  }
+
+  function announceNewOrder(order, { cancelPending = false } = {}) {
+    if (!state.notifEnabled) return;
+    const tableNum = Number(order.table_num);
+    const phrase = Number.isFinite(tableNum) && tableNum > 0
+      ? `Commande reçue, table ${tableNum}.`
+      : 'Commande reçue.';
+    playOrderChime();
+    setTimeout(() => speakText(phrase, { cancelPending }), 360);
+  }
+
+  if ('speechSynthesis' in window && typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+    window.speechSynthesis.onvoiceschanged = () => { pickFrenchVoice(); };
+  }
+
   function updateNotifButtonUi() {
     const btn = $('btn-notif-toggle');
     const label = $('notif-toggle-label');
     if (!btn || !label) return;
     btn.classList.toggle('is-on', state.notifEnabled);
     btn.setAttribute('aria-pressed', state.notifEnabled ? 'true' : 'false');
-    label.textContent = state.notifEnabled ? 'Alertes ON' : 'Alertes OFF';
+    label.textContent = state.notifEnabled ? 'Voix ON' : 'Voix OFF';
   }
 
   function updateUnreadBadge() {
@@ -241,7 +296,7 @@
   }
 
   function triggerNewOrderNotification(order, { isTest = false } = {}) {
-    playOrderChime();
+    announceNewOrder(order, { cancelPending: isTest });
     if (!isTest && state.activeTab !== 'orders') {
       state.unreadCount += 1;
       updateUnreadBadge();
@@ -1121,9 +1176,13 @@
           try { await Notification.requestPermission(); } catch { /* ignore */ }
         }
         playOrderChime();
-        showToast('Alertes sonores activées');
+        setTimeout(() => speakText('Alertes vocales activées.', { cancelPending: true }), 320);
+        showToast('Alertes vocales activées');
       } else {
-        showToast('Alertes sonores coupées');
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+        }
+        showToast('Alertes vocales coupées');
       }
     });
 
