@@ -7,10 +7,10 @@
    ============================================================================ */
 
 window.APP_CONFIG = {
-  useSupabase: false,
-  supabaseUrl: '', // ex: 'https://xxxxx.supabase.co'
-  supabaseAnonKey: '', // ex: 'eyJ...'
-  restaurantId: 'petit-dakar-vridi',
+  useSupabase: true,
+  supabaseUrl: 'https://csnpydxzsceiwprnuphe.supabase.co', // ex: 'https://xxxxx.supabase.co'
+  supabaseAnonKey: 'sb_publishable_8enHEhXHu1tnfLm-YK6vlg_vCSRkCcl', // ex: 'eyJ...'
+  restaurantId: '11111111-1111-4111-8111-111111111111',
   // Empreinte SHA-256 salée du code d'accès réservé à l'administration (/admin)
   adminAuthHash: 'a5699234fdfcb5fcf334e9f986aa072a415336f5f8376e6e207ea472fff77c34',
 

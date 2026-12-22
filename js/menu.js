@@ -9,6 +9,8 @@
   const {
     formatFCFA,
     getRestaurant,
+    getCategories,
+    loadRemoteMenu,
     applyTheme,
     getPlats,
     seedDemoOrderIfEmpty,
@@ -148,6 +150,8 @@
     return {
       key: buildCartKey(dish.id, variant ? variant.id : null, entry.side || ''),
       plat_id: dish.id,
+      variant_id: variant ? variant.id : null,
+      side: entry.side || null,
       nom: dish.nom,
       displayName,
       prix_fcfa: prix,
@@ -243,7 +247,7 @@
 
   function renderCategories() {
     const nav = $('category-filters');
-    const categories = window.APP_CONFIG.categories;
+    const categories = getCategories();
     const allChip = `<button type="button" class="cat-chip ${state.activeCategory === 'all' ? 'active' : ''}" data-cat="all">Tout</button>`;
     const catChips = categories
       .map(
@@ -268,7 +272,7 @@
     const query = state.searchQuery.trim().toLowerCase();
     const sidesList = window.APP_CONFIG.accompagnementsOfferts || [];
 
-    const filteredCategories = window.APP_CONFIG.categories.filter(
+    const filteredCategories = getCategories().filter(
       (c) => state.activeCategory === 'all' || c.id === state.activeCategory
     );
 
@@ -578,4 +582,15 @@
   renderMenu();
   renderCartBar();
   bindEvents();
+
+  // Synchronisation silencieuse avec Supabase (prix, disponibilités, photos en direct)
+  loadRemoteMenu().then((loaded) => {
+    if (!loaded) return;
+    state.restaurant = getRestaurant();
+    state.plats = getPlats();
+    renderHeader();
+    renderCategories();
+    renderMenu();
+    renderCartBar();
+  });
 })();
