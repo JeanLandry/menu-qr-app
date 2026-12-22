@@ -13,6 +13,51 @@
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body>
+  <!-- Formulaire d'accueil (Nom & Numéro de table) affiché à l'ouverture -->
+  <section id="welcome-screen" class="welcome-screen" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="welcome-card">
+      <a href="/admin" class="welcome-admin-link" title="Accès réservé à la direction" aria-label="Accès Admin">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        <span>Admin</span>
+      </a>
+      <div id="welcome-monogram" class="welcome-monogram" aria-hidden="true">PD</div>
+      <h1 id="welcome-title" class="welcome-title">Petit Dakar - Vridi</h1>
+      <p id="welcome-sub" class="welcome-sub">
+        Bienvenue ! Renseignez votre nom et votre numéro de table pour accéder au menu.
+      </p>
+
+      <form id="welcome-form" class="welcome-form" novalidate>
+        <label class="field-label" for="welcome-name">
+          Votre nom
+          <input
+            id="welcome-name"
+            type="text"
+            class="field-input welcome-input"
+            placeholder="Ex : Awa Koné"
+            autocomplete="name"
+            maxlength="60"
+            required
+          />
+        </label>
+
+        <label class="field-label" for="welcome-table">
+          Numéro de votre table
+          <select id="welcome-table" class="field-input welcome-input tabular" required></select>
+          <span id="welcome-table-hint" class="welcome-hint hidden"></span>
+        </label>
+
+        <p id="welcome-error" class="lock-error hidden" role="alert"></p>
+
+        <button id="welcome-submit" type="submit" class="btn-primary-full welcome-submit">
+          Accéder au menu
+        </button>
+      </form>
+    </div>
+  </section>
+
   <div class="app-shell">
     <!-- En-tête noir & or inspiré de l'affiche Petit Dakar - Vridi -->
     <header class="menu-header is-dark">
@@ -117,6 +162,10 @@
         <button type="button" class="btn-close" data-close="cart-modal" aria-label="Fermer">×</button>
       </div>
       <div class="modal-body">
+        <div class="cart-client-strip">
+          <span>Client : <strong id="cart-client-label">—</strong></span>
+          <button id="btn-edit-client" type="button" class="cart-client-edit">Modifier</button>
+        </div>
         <div id="cart-modal-items"></div>
         <label class="field-label" for="order-note">
           Instruction spéciale (optionnel)

@@ -467,8 +467,28 @@ window.AppStore = (() => {
     return Array.isArray(rows) ? rows : [];
   }
 
-  async function createOrder({ tableNum, items, noteClient }) {
-    const cleanNote = (noteClient || '').trim() || null;
+  function parseClientFromNote(rawNote) {
+    const text = String(rawNote || '').trim();
+    if (!text) return { clientName: '', noteText: '' };
+    const m = text.match(/^Client\s*:\s*([^|\n]+?)(?:\s*(?:\||\n)\s*([\s\S]*))?$/i);
+    if (!m) return { clientName: '', noteText: text };
+    return {
+      clientName: m[1].trim(),
+      noteText: (m[2] || '').trim(),
+    };
+  }
+
+  function composeOrderNote(clientName, noteClient) {
+    const name = String(clientName || '').trim().replace(/[|\r\n]+/g, ' ');
+    const note = String(noteClient || '').trim();
+    if (name && note) return `Client : ${name} | ${note}`;
+    if (name) return `Client : ${name}`;
+    return note || null;
+  }
+
+  async function createOrder({ tableNum, items, noteClient, clientName = '' }) {
+    const cleanName = String(clientName || '').trim();
+    const composedNote = composeOrderNote(cleanName, noteClient);
     const cleanItems = items.map((item) => ({
       plat_id: item.plat_id || item.id,
       variant_id: item.variant_id || null,
@@ -496,13 +516,13 @@ window.AppStore = (() => {
               side: i.side,
               quantite: i.quantite,
             })),
-            p_note_client: cleanNote,
+            p_note_client: composedNote,
           }),
         });
         if (res.ok) {
           const row = await res.json();
           if (channel) channel.postMessage({ key: KEYS.orders, at: Date.now(), remote: true });
-          return row;
+          return { ...row, client_nom: cleanName || parseClientFromNote(row.note_client).clientName };
         }
       } catch (err) {
         console.warn('Fallback local pour la commande :', err);
@@ -519,7 +539,8 @@ window.AppStore = (() => {
       items_json: cleanItems,
       total_fcfa: totalFcfa,
       statut: 'en_attente',
-      note_client: cleanNote,
+      note_client: composedNote,
+      client_nom: cleanName || null,
       created_at: new Date().toISOString(),
     };
     orders.unshift(order);
@@ -564,16 +585,24 @@ window.AppStore = (() => {
 
   function buildWhatsAppUrl(order, restaurant) {
     const phone = String(restaurant.whatsapp || '+2250172134141').replace(/[^\d]/g, '');
+    const parsed = parseClientFromNote(order.note_client);
+    const clientName = order.client_nom || parsed.clientName;
+    const noteText = parsed.noteText;
     const lines = [
       `*Nouvelle commande #${order.numero_commande} — ${restaurant.nom}*`,
       `📍 *Table ${order.table_num}*`,
+    ];
+    if (clientName) {
+      lines.push(`👤 *Client : ${clientName}*`);
+    }
+    lines.push(
       '',
       ...(order.items_json || []).map(
         (i) => `• ${i.quantite}x ${i.nom} — ${formatFCFA(i.sous_total_fcfa)}`
-      ),
-    ];
-    if (order.note_client) {
-      lines.push('', `📝 Note : ${order.note_client}`);
+      )
+    );
+    if (noteText) {
+      lines.push('', `📝 Note : ${noteText}`);
     }
     lines.push('', `*Total : ${formatFCFA(order.total_fcfa)}*`);
     return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
@@ -703,6 +732,7 @@ window.AppStore = (() => {
     getOrders,
     fetchAdminOrders,
     seedDemoOrderIfEmpty,
+    parseClientFromNote,
     createOrder,
     updateOrderStatus,
     updateOrderStatusRemote,

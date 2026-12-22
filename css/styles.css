@@ -2266,5 +2266,165 @@ a {
   .bar-label { font-size: 9.5px; }
 }
 
+/* ============================================================================
+   ÉCRAN D'ACCUEIL CLIENT (NOM & NUMÉRO DE TABLE)
+   ============================================================================ */
+
+.welcome-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at top, #272017 0%, #141210 68%);
+  overflow-y: auto;
+}
+
+.welcome-screen.hidden {
+  display: none !important;
+}
+
+.welcome-card {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  background: #FFFFFF;
+  color: var(--ink);
+  border-radius: 22px;
+  padding: 34px 26px 26px;
+  text-align: center;
+  border: 1.5px solid rgba(212, 154, 26, 0.55);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.45);
+  animation: slideInNotif 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.welcome-admin-link {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.welcome-admin-link:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.welcome-monogram {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 14px;
+  border-radius: 17px;
+  background: #141210;
+  color: #F5C95B;
+  border: 1.5px solid #D49A1A;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+}
+
+.welcome-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #141210;
+}
+
+.welcome-sub {
+  margin: 8px 0 22px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.welcome-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.welcome-input {
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+
+.welcome-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #15803D;
+}
+
+.welcome-submit {
+  margin-top: 4px;
+  background: #141210;
+  color: #F5C95B;
+  border: 1.5px solid #D49A1A;
+  font-size: 15px;
+  font-weight: 800;
+  padding: 13px 18px;
+}
+
+.welcome-submit:hover:not(:disabled) {
+  background: #241F18;
+}
+
+.cart-client-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.cart-client-strip strong {
+  color: var(--ink);
+}
+
+.cart-client-edit {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 6px;
+  text-decoration: underline;
+}
+
+.order-client-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #78350F;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 
 

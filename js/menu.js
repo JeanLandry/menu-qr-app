@@ -20,12 +20,17 @@
   } = window.AppStore;
 
   const CART_KEY_PREFIX = 'mqr_pdv_cart_table_';
+  const CLIENT_NAME_KEY = 'mqr_pdv_client_name_v1';
+  const WELCOMED_SESSION_KEY = 'mqr_pdv_welcomed_v1';
 
   const state = {
     restaurant: getRestaurant(),
     plats: getPlats(),
     tableNum: 1,
     tableLocked: false,
+    clientName: (() => {
+      try { return localStorage.getItem(CLIENT_NAME_KEY) || ''; } catch { return ''; }
+    })(),
     activeCategory: 'all',
     searchQuery: '',
     selectedVariant: {}, // { [platId]: variantId }
@@ -432,6 +437,12 @@
     const { items, total } = getCartTotals();
     $('cart-modal-title').textContent = `Votre commande · Table ${state.tableNum}`;
     $('cart-modal-total').textContent = formatFCFA(total);
+    const clientLbl = $('cart-client-label');
+    if (clientLbl) {
+      clientLbl.textContent = state.clientName
+        ? `${state.clientName} · Table ${state.tableNum}`
+        : `Table ${state.tableNum}`;
+    }
 
     if (items.length === 0) {
       $('cart-modal-items').innerHTML = `<p style="margin:12px 0;text-align:center;color:var(--ink-muted)">Votre panier est vide.</p>`;
@@ -466,6 +477,103 @@
     );
   }
 
+  function renderWelcomeScreen() {
+    const screen = $('welcome-screen');
+    if (!screen) return;
+    const mono = $('welcome-monogram');
+    const title = $('welcome-title');
+    if (mono) mono.textContent = getInitials(state.restaurant.nom);
+    if (title) title.textContent = state.restaurant.nom;
+
+    const nameInput = $('welcome-name');
+    if (nameInput && !nameInput.value) {
+      nameInput.value = state.clientName || '';
+    }
+
+    const select = $('welcome-table');
+    const maxTables = Number(state.restaurant.nb_tables) || 20;
+    if (select) {
+      select.innerHTML = Array.from({ length: maxTables }, (_, i) => i + 1)
+        .map((n) => `<option value="${n}" ${n === state.tableNum ? 'selected' : ''}>Table ${n}</option>`)
+        .join('');
+      select.disabled = state.tableLocked;
+    }
+
+    const hint = $('welcome-table-hint');
+    if (hint) {
+      if (state.tableLocked) {
+        hint.textContent = `Table ${state.tableNum} détectée automatiquement depuis le QR Code.`;
+        hint.classList.remove('hidden');
+      } else {
+        hint.classList.add('hidden');
+      }
+    }
+  }
+
+  function openWelcomeScreen() {
+    const screen = $('welcome-screen');
+    if (!screen) return;
+    renderWelcomeScreen();
+    $('welcome-error').classList.add('hidden');
+    screen.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => {
+      const nameInput = $('welcome-name');
+      if (nameInput) nameInput.focus();
+    }, 60);
+  }
+
+  function closeWelcomeScreen() {
+    const screen = $('welcome-screen');
+    if (!screen) return;
+    screen.classList.add('hidden');
+    if (!document.querySelector('.modal-backdrop.open')) {
+      document.body.style.overflow = '';
+    }
+  }
+
+  function handleWelcomeSubmit(e) {
+    e.preventDefault();
+    const errEl = $('welcome-error');
+    const nameVal = ($('welcome-name').value || '').trim();
+    const maxTables = Number(state.restaurant.nb_tables) || 20;
+    const rawTable = state.tableLocked ? state.tableNum : Number($('welcome-table').value);
+
+    if (nameVal.length < 2) {
+      errEl.textContent = 'Veuillez renseigner votre nom (au moins 2 lettres).';
+      errEl.classList.remove('hidden');
+      $('welcome-name').focus();
+      return;
+    }
+    if (!Number.isInteger(rawTable) || rawTable < 1 || rawTable > maxTables) {
+      errEl.textContent = `Veuillez choisir une table valide (1 à ${maxTables}).`;
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    errEl.classList.add('hidden');
+    state.clientName = nameVal;
+    try {
+      localStorage.setItem(CLIENT_NAME_KEY, nameVal);
+      sessionStorage.setItem(WELCOMED_SESSION_KEY, '1');
+    } catch {
+      // ignorer si stockage bloqué
+    }
+
+    if (!state.tableLocked) {
+      setTableNumber(rawTable);
+    } else {
+      renderHeader();
+      renderCartBar();
+    }
+
+    if ($('cart-modal').classList.contains('open')) {
+      renderCartModal();
+    }
+    closeWelcomeScreen();
+    showToast(`Bienvenue ${nameVal} · Table ${state.tableNum}`);
+  }
+
   function renderTablePicker() {
     const maxTables = Number(state.restaurant.nb_tables) || 20;
     const grid = $('table-picker-grid');
@@ -489,6 +597,12 @@
     const { items } = getCartTotals();
     if (items.length === 0) return;
 
+    if (!state.clientName || state.clientName.trim().length < 2) {
+      closeModal('cart-modal');
+      openWelcomeScreen();
+      return;
+    }
+
     const btn = $('btn-confirm-order');
     btn.disabled = true;
     const originalLabel = btn.innerHTML;
@@ -499,6 +613,7 @@
         tableNum: state.tableNum,
         items,
         noteClient: $('order-note').value,
+        clientName: state.clientName,
       });
 
       const waUrl = buildWhatsAppUrl(order, state.restaurant);
@@ -512,7 +627,9 @@
       renderCartBar();
       closeModal('cart-modal');
 
-      $('confirm-order-num').textContent = `Commande #${order.numero_commande} · Table ${order.table_num}`;
+      $('confirm-order-num').textContent = state.clientName
+        ? `Merci ${state.clientName} ! Commande #${order.numero_commande} · Table ${order.table_num}`
+        : `Commande #${order.numero_commande} · Table ${order.table_num}`;
       $('confirm-order-total').textContent = formatFCFA(order.total_fcfa);
       $('confirm-wa-link').href = waUrl;
       openModal('confirm-modal');
@@ -527,6 +644,18 @@
   }
 
   function bindEvents() {
+    const welcomeForm = $('welcome-form');
+    if (welcomeForm) {
+      welcomeForm.addEventListener('submit', handleWelcomeSubmit);
+    }
+
+    const editClientBtn = $('btn-edit-client');
+    if (editClientBtn) {
+      editClientBtn.addEventListener('click', () => {
+        openWelcomeScreen();
+      });
+    }
+
     $('btn-table-badge').addEventListener('click', () => {
       if (state.tableLocked) return;
       renderTablePicker();
@@ -583,6 +712,16 @@
   renderCartBar();
   bindEvents();
 
+  // Afficher le formulaire Nom & Numéro de table à chaque ouverture de l'application
+  const alreadyWelcomed = (() => {
+    try { return sessionStorage.getItem(WELCOMED_SESSION_KEY) === '1'; } catch { return false; }
+  })();
+  if (!alreadyWelcomed || !state.clientName) {
+    openWelcomeScreen();
+  } else {
+    closeWelcomeScreen();
+  }
+
   // Synchronisation silencieuse avec Supabase (prix, disponibilités, photos en direct)
   loadRemoteMenu().then((loaded) => {
     if (!loaded) return;
@@ -592,5 +731,8 @@
     renderCategories();
     renderMenu();
     renderCartBar();
+    if ($('welcome-screen') && !$('welcome-screen').classList.contains('hidden')) {
+      renderWelcomeScreen();
+    }
   });
 })();

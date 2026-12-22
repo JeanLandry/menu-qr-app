@@ -29,6 +29,7 @@
     getOrders,
     fetchAdminOrders,
     seedDemoOrderIfEmpty,
+    parseClientFromNote,
     updateOrderStatus,
     updateOrderStatusRemote,
     deleteOrderRemote,
@@ -204,6 +205,8 @@
   function showLiveNotifCard(order) {
     const stack = $('live-notif-stack');
     if (!stack) return;
+    const parsed = parseClientFromNote(order.note_client);
+    const clientName = order.client_nom || parsed.clientName;
     const card = document.createElement('div');
     card.className = 'live-notif-card';
     card.innerHTML = `
@@ -212,7 +215,7 @@
           Nouvelle commande #${escapeHtml(order.numero_commande)} · Table ${escapeHtml(order.table_num)}
         </div>
         <div class="live-notif-sub tabular">
-          ${formatFCFA(order.total_fcfa)} · Reçue via QR Code
+          ${clientName ? `${escapeHtml(clientName)} · ` : ''}${formatFCFA(order.total_fcfa)}
         </div>
       </div>
       <div class="live-notif-actions">
@@ -251,8 +254,10 @@
       Notification.permission === 'granted'
     ) {
       try {
+        const parsed = parseClientFromNote(order.note_client);
+        const clientName = order.client_nom || parsed.clientName;
         const n = new Notification(`Nouvelle commande #${order.numero_commande} · Table ${order.table_num}`, {
-          body: `${formatFCFA(order.total_fcfa)} · Commande reçue`,
+          body: `${clientName ? `${clientName} · ` : ''}${formatFCFA(order.total_fcfa)}`,
           tag: `cmd-${order.id}`,
         });
         n.onclick = () => {
@@ -593,23 +598,26 @@
       showToast('Aucune commande à exporter sur cette période.');
       return;
     }
-    const headers = ['Numero', 'Date', 'Table', 'Statut', 'Total_FCFA', 'Articles', 'Note'];
+    const headers = ['Numero', 'Date', 'Table', 'Client', 'Statut', 'Total_FCFA', 'Articles', 'Note'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csv = [
       headers.join(';'),
-      ...rows.map((o) =>
-        [
+      ...rows.map((o) => {
+        const parsed = parseClientFromNote(o.note_client);
+        const clientName = o.client_nom || parsed.clientName;
+        return [
           o.numero_commande,
           o.created_at,
           o.table_num,
+          clientName,
           o.statut,
           o.total_fcfa,
           (o.items_json || []).map((i) => `${i.quantite}x ${i.nom}`).join(' | '),
-          o.note_client || '',
+          parsed.noteText || '',
         ]
           .map(esc)
-          .join(';')
-      ),
+          .join(';');
+      }),
     ].join('\n');
 
     const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
@@ -678,6 +686,9 @@
     grid.innerHTML = visible
       .map((order) => {
         const meta = STATUS_META[order.statut] || { label: order.statut };
+        const parsed = parseClientFromNote(order.note_client);
+        const clientName = order.client_nom || parsed.clientName;
+        const noteText = parsed.noteText;
         const itemsHtml = (order.items_json || [])
           .map(
             (i) =>
@@ -692,13 +703,14 @@
               <div>
                 <div class="order-id tabular">Commande #${order.numero_commande} · Table ${order.table_num}</div>
                 <div class="order-meta">${formatDateShort(order.created_at)} à ${formatTime(order.created_at)}</div>
+                ${clientName ? `<div class="order-client-line">Client : ${escapeHtml(clientName)}</div>` : ''}
               </div>
               <span class="status-pill status-${order.statut}">${meta.label}</span>
             </div>
 
             <ul class="order-items">${itemsHtml}</ul>
 
-            ${order.note_client ? `<p class="order-note">Note : ${escapeHtml(order.note_client)}</p>` : ''}
+            ${noteText ? `<p class="order-note">Note : ${escapeHtml(noteText)}</p>` : ''}
 
             <div class="order-total">
               <span>Total</span>
