@@ -65,6 +65,7 @@
   const LOCAL_AUTH_KEY = 'mqr_pdv_admin_auth_v1';
   const PIN_HASH_KEY = 'mqr_pdv_admin_pin_hash_v1';
   const NOTIF_MUTE_KEY = 'mqr_pdv_admin_notif_on_v1';
+  const DAILY_GOAL_KEY = 'mqr_pdv_daily_goal_fcfa_v1';
   const BASE_TITLE = 'Espace privé /admin — Petit Dakar - Vridi';
 
   const state = {
@@ -75,8 +76,13 @@
     reservations: [],
     activeTab: 'dashboard',
     dashPeriod: 'day', // 'day' | 'week' | 'month' | 'all'
+    dailyGoal: Math.max(10000, Number(localStorage.getItem(DAILY_GOAL_KEY)) || 150000),
     statusFilter: 'all',
     resFilter: 'all',
+    menuSearch: '',
+    menuCat: 'all',
+    menuUnavailOnly: false,
+    lastZReportText: '',
     knownOrderIds: new Set(),
     knownResIds: new Set(),
     initialLoaded: false,
@@ -639,6 +645,186 @@
     return { unit: '6 derniers mois', buckets };
   }
 
+  function isOrderTakeaway(o) {
+    return o.order_mode === 'emporter' || parseClientFromNote(o.note_client).orderMode === 'emporter';
+  }
+
+  function todayIsoLocal() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function filterReservationsByPeriod(reservations, period) {
+    const list = Array.isArray(reservations) ? reservations : [];
+    if (period === 'all') return list;
+    const now = new Date();
+    const todayIso = todayIsoLocal();
+    if (period === 'day') {
+      return list.filter((r) => r.date_reservation === todayIso);
+    }
+    const cutoff = period === 'week' ? startOfWeek(now) : startOfMonth(now);
+    const pad = (n) => String(n).padStart(2, '0');
+    const cutoffIso = `${cutoff.getFullYear()}-${pad(cutoff.getMonth() + 1)}-${pad(cutoff.getDate())}`;
+    return list.filter((r) => String(r.date_reservation || '') >= cutoffIso);
+  }
+
+  function buildStackedChartSeries(validOrders, period) {
+    const series = buildChartSeries(validOrders, period);
+    const enriched = series.buckets.map((b) => ({ ...b, dineRev: 0, empRev: 0 }));
+    const now = new Date();
+    validOrders.forEach((o) => {
+      const dt = new Date(o.created_at);
+      const rev = Number(o.total_fcfa) || 0;
+      let target = null;
+      if (period === 'day') {
+        const h = dt.getHours();
+        target = enriched.find((x) => h >= x.start && h < x.end) || enriched[0];
+      } else if (period === 'week') {
+        const k = dt.toDateString();
+        target = enriched.find((x) => x.key === k);
+      } else if (period === 'month') {
+        const ms = startOfMonth(now);
+        if (dt >= ms) {
+          const dayNum = dt.getDate();
+          target = enriched.find((x) => dayNum >= x.start && dayNum <= x.end);
+        }
+      } else {
+        target = enriched.find((x) => x.y === dt.getFullYear() && x.m === dt.getMonth());
+      }
+      if (target) {
+        if (isOrderTakeaway(o)) target.empRev += rev;
+        else target.dineRev += rev;
+      }
+    });
+    return { unit: series.unit, buckets: enriched };
+  }
+
+  function renderDashLiveQueues() {
+    const empEl = $('dash-takeaway-list');
+    const resEl = $('dash-reservations-list');
+
+    if (empEl) {
+      const activeEmp = state.orders
+        .filter((o) => isOrderTakeaway(o) && o.statut !== 'servie' && o.statut !== 'annulee')
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+        .slice(0, 6);
+
+      empEl.innerHTML = activeEmp.length
+        ? activeEmp
+            .map((o) => {
+              const meta = STATUS_META[o.statut] || { label: o.statut };
+              const parsed = parseClientFromNote(o.note_client);
+              const clientName = o.client_nom || parsed.clientName || 'Client';
+              const waUrl = buildWhatsAppUrl(o, state.restaurant);
+              const telHref = parsed.phone ? `tel:${parsed.phone.replace(/[^\d+]/g, '')}` : '';
+              return `
+                <div class="dash-live-item">
+                  <div class="dash-live-top">
+                    <div>
+                      <div class="dash-live-title tabular">#${escapeHtml(o.numero_commande)} · ${escapeHtml(clientName)}</div>
+                      <div class="dash-live-meta tabular">
+                        ${parsed.pickupTime ? `Retrait <strong>${escapeHtml(parsed.pickupTime)}</strong> · ` : ''}${formatFCFA(o.total_fcfa)}
+                        ${telHref ? ` · <a href="${escapeHtml(telHref)}" style="color:var(--accent);font-weight:700;">${escapeHtml(parsed.phone)}</a>` : ''}
+                      </div>
+                    </div>
+                    <span class="status-pill status-${escapeHtml(o.statut)}">${meta.label}</span>
+                  </div>
+                  <div class="dash-live-actions">
+                    ${meta.next ? `<button type="button" class="dash-live-btn primary" data-dash-order-next="${o.id}" data-dash-order-status="${meta.next}">${meta.nextLabel}</button>` : ''}
+                    <button type="button" class="dash-live-btn" data-open-ticket="${o.id}">Ticket</button>
+                    <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="dash-live-btn">WhatsApp</a>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')
+        : `<p class="breakdown-empty">Aucune commande à emporter en cours.</p>`;
+
+      empEl.querySelectorAll('[data-dash-order-next]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            if (state.mode === 'supabase') {
+              await updateOrderStatusRemote(btn.dataset.dashOrderNext, btn.dataset.dashOrderStatus);
+            } else {
+              updateOrderStatus(btn.dataset.dashOrderNext, btn.dataset.dashOrderStatus);
+            }
+            showToast(`À emporter : ${STATUS_META[btn.dataset.dashOrderStatus].label}`);
+            await loadOrders();
+          } catch (err) {
+            showToast(err.message);
+          }
+        });
+      });
+
+      empEl.querySelectorAll('[data-open-ticket]').forEach((btn) => {
+        btn.addEventListener('click', () => openTicketModal(btn.dataset.openTicket));
+      });
+    }
+
+    if (resEl) {
+      const todayIso = todayIsoLocal();
+      const upcomingRes = (state.reservations || [])
+        .filter((r) => r.statut === 'en_attente' || r.statut === 'confirmee')
+        .sort((a, b) =>
+          `${a.date_reservation || ''} ${a.heure_reservation || ''}`.localeCompare(
+            `${b.date_reservation || ''} ${b.heure_reservation || ''}`
+          )
+        )
+        .slice(0, 6);
+
+      resEl.innerHTML = upcomingRes.length
+        ? upcomingRes
+            .map((r) => {
+              const meta = RES_STATUS_META[r.statut] || { label: r.statut };
+              const isToday = r.date_reservation === todayIso;
+              const waUrl = buildReservationWhatsAppUrl(r, state.restaurant);
+              const telHref = r.telephone ? `tel:${String(r.telephone).replace(/[^\d+]/g, '')}` : '';
+              return `
+                <div class="dash-live-item">
+                  <div class="dash-live-top">
+                    <div>
+                      <div class="dash-live-title">
+                        ${escapeHtml(r.client_nom)} · ${escapeHtml(r.nb_personnes)} pers.
+                        ${isToday ? '<span class="today-badge">Aujourd’hui</span>' : ''}
+                      </div>
+                      <div class="dash-live-meta tabular">
+                        ${escapeHtml(formatResDate(r.date_reservation))} à <strong>${escapeHtml(r.heure_reservation)}</strong>
+                        ${telHref ? ` · <a href="${escapeHtml(telHref)}" style="color:var(--accent);font-weight:700;">${escapeHtml(r.telephone)}</a>` : ''}
+                      </div>
+                    </div>
+                    <span class="status-pill status-${escapeHtml(r.statut)}">${meta.label}</span>
+                  </div>
+                  <div class="dash-live-actions">
+                    ${r.statut === 'en_attente' ? `<button type="button" class="dash-live-btn primary" data-dash-res-status="confirmee" data-dash-res-id="${r.id}">Confirmer</button>` : `<button type="button" class="dash-live-btn primary" data-dash-res-status="terminee" data-dash-res-id="${r.id}">Terminée</button>`}
+                    ${r.statut === 'en_attente' ? `<button type="button" class="dash-live-btn danger" data-dash-res-status="refusee" data-dash-res-id="${r.id}">Refuser</button>` : ''}
+                    <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="dash-live-btn">WhatsApp</a>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')
+        : `<p class="breakdown-empty">Aucune réservation en attente ou confirmée.</p>`;
+
+      resEl.querySelectorAll('[data-dash-res-status]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const next = btn.dataset.dashResStatus;
+          try {
+            if (state.resMode === 'supabase') {
+              await updateReservationStatusRemote(btn.dataset.dashResId, next);
+            } else {
+              updateReservationStatus(btn.dataset.dashResId, next);
+            }
+            showToast(`Réservation : ${RES_STATUS_META[next].label}`);
+            await loadReservations();
+          } catch (err) {
+            showToast(err.message);
+          }
+        });
+      });
+    }
+  }
+
   function renderDashboard() {
     if (!$('tab-dashboard')) return;
     const orders = state.orders;
@@ -655,6 +841,34 @@
     setCmp('cmp-day', daySum);
     setCmp('cmp-week', weekSum);
     setCmp('cmp-month', monthSum);
+
+    // Variation vs hier sur la carte Aujourd'hui
+    const deltaEl = $('cmp-day-delta');
+    if (deltaEl) {
+      const todayStart = startOfDay(new Date());
+      const yStart = new Date(todayStart.getTime() - 86400000);
+      const yOrders = orders.filter((o) => {
+        const dt = new Date(o.created_at);
+        return dt >= yStart && dt < todayStart;
+      });
+      const ySum = computeSummary(yOrders);
+      if (ySum.revenue > 0) {
+        const pct = Math.round(((daySum.revenue - ySum.revenue) / ySum.revenue) * 100);
+        deltaEl.classList.remove('hidden', 'is-up', 'is-down', 'is-flat');
+        if (pct > 0) {
+          deltaEl.classList.add('is-up');
+          deltaEl.textContent = `↑ +${pct}% vs hier`;
+        } else if (pct < 0) {
+          deltaEl.classList.add('is-down');
+          deltaEl.textContent = `↓ ${pct}% vs hier`;
+        } else {
+          deltaEl.classList.add('is-flat');
+          deltaEl.textContent = '= vs hier';
+        }
+      } else {
+        deltaEl.classList.add('hidden');
+      }
+    }
 
     document.querySelectorAll('[data-jump-period]').forEach((card) => {
       card.classList.toggle('active', card.dataset.jumpPeriod === state.dashPeriod);
@@ -674,6 +888,50 @@
     const periodOrders = filterOrdersByPeriod(orders, state.dashPeriod);
     const sum = computeSummary(periodOrders);
 
+    // Cartes canaux : Sur place / À emporter / Réservations
+    const dineValid = sum.valid.filter((o) => !isOrderTakeaway(o));
+    const empValid = sum.valid.filter((o) => isOrderTakeaway(o));
+    const dineRev = dineValid.reduce((s, o) => s + (Number(o.total_fcfa) || 0), 0);
+    const empRev = empValid.reduce((s, o) => s + (Number(o.total_fcfa) || 0), 0);
+    const totalRevSafe = Math.max(1, sum.revenue);
+    const dinePct = sum.revenue > 0 ? Math.round((dineRev / totalRevSafe) * 100) : 0;
+    const empPct = sum.revenue > 0 ? Math.round((empRev / totalRevSafe) * 100) : 0;
+    const activeEmpGlobal = orders.filter((o) => isOrderTakeaway(o) && o.statut !== 'servie' && o.statut !== 'annulee').length;
+
+    $('ch-dine-share').textContent = `${dinePct} %`;
+    $('ch-dine-rev').textContent = formatFCFA(dineRev);
+    $('ch-dine-sub').textContent = `${dineValid.length} commande${dineValid.length > 1 ? 's' : ''}`;
+
+    $('ch-emp-share').textContent = `${empPct} %`;
+    $('ch-emp-rev').textContent = formatFCFA(empRev);
+    $('ch-emp-sub').textContent = `${empValid.length} cmd · ${activeEmpGlobal} en cours`;
+
+    const periodRes = filterReservationsByPeriod(state.reservations, state.dashPeriod);
+    const activeRes = periodRes.filter((r) => r.statut === 'en_attente' || r.statut === 'confirmee');
+    const pendingResAll = (state.reservations || []).filter((r) => r.statut === 'en_attente').length;
+    const guestsTotal = activeRes.reduce((s, r) => s + (Number(r.nb_personnes) || 0), 0);
+
+    $('ch-res-pending').textContent = `${pendingResAll} en attente`;
+    $('ch-res-count').textContent = `${periodRes.length} réserv.`;
+    $('ch-res-sub').textContent = `${guestsTotal} couvert${guestsTotal > 1 ? 's' : ''} prévu${guestsTotal > 1 ? 's' : ''}`;
+
+    // Barre d'objectif quotidien
+    const goal = Math.max(10000, Number(state.dailyGoal) || 150000);
+    const goalPct = Math.min(100, Math.round((daySum.revenue / goal) * 100));
+    const remaining = Math.max(0, goal - daySum.revenue);
+    $('goal-label').textContent = `${formatFCFA(daySum.revenue)} / ${formatFCFA(goal)} (${goalPct} %)`;
+    const fillEl = $('goal-fill');
+    fillEl.style.width = `${goalPct}%`;
+    fillEl.classList.toggle('is-done', daySum.revenue >= goal);
+    $('goal-sub').textContent =
+      daySum.revenue >= goal
+        ? `Objectif atteint ! +${formatFCFA(daySum.revenue - goal)} au-dessus de la cible.`
+        : `Encore ${formatFCFA(remaining)} pour atteindre votre objectif du jour.`;
+
+    // Files en direct : À emporter & Prochaines réservations
+    renderDashLiveQueues();
+
+    // KPI globaux de la période
     $('dkpi-revenue').textContent = formatFCFA(sum.revenue);
     $('dkpi-revenue-sub').textContent = `${sum.validCount} commande${sum.validCount > 1 ? 's' : ''} validée${sum.validCount > 1 ? 's' : ''}`;
     $('dkpi-orders').textContent = String(sum.validCount);
@@ -682,25 +940,6 @@
     $('dkpi-avg-sub').textContent = sum.validCount ? 'Hors commandes annulées' : 'Aucune commande';
     $('dkpi-pending').textContent = String(sum.pendingActive);
     $('dkpi-pending-sub').textContent = sum.pendingActive > 0 ? 'En attente ou en cuisine' : 'Tout est à jour';
-
-    // Graphique en barres
-    const { unit, buckets } = buildChartSeries(sum.valid, state.dashPeriod);
-    $('chart-unit-label').textContent = unit;
-    const maxRev = Math.max(1, ...buckets.map((b) => b.rev));
-    $('dash-bar-chart').innerHTML = buckets
-      .map((b) => {
-        const pct = b.rev > 0 ? Math.max(8, Math.round((b.rev / maxRev) * 100)) : 2;
-        return `
-          <div class="bar-col" title="${escapeHtml(b.label)} : ${formatFCFA(b.rev)} (${b.count} cmd)">
-            <div class="bar-val tabular">${b.rev > 0 ? (b.rev >= 1000 ? `${Math.round(b.rev / 1000)}k` : b.rev) : ''}</div>
-            <div class="bar-track">
-              <div class="bar-fill ${b.rev > 0 ? '' : 'is-zero'}" style="height:${pct}%"></div>
-            </div>
-            <div class="bar-label">${escapeHtml(b.label)}</div>
-          </div>
-        `;
-      })
-      .join('');
 
     // Top 5 plats
     const dishMap = {};
@@ -715,6 +954,70 @@
     const topDishes = Object.values(dishMap)
       .sort((a, b) => b.qty - a.qty || b.rev - a.rev)
       .slice(0, 5);
+
+    // Insights automatiques
+    const insightsEl = $('dash-insights');
+    if (insightsEl) {
+      const hourCounts = {};
+      sum.valid.forEach((o) => {
+        const h = new Date(o.created_at).getHours();
+        hourCounts[h] = (hourCounts[h] || 0) + 1;
+      });
+      const peakEntry = Object.entries(hourCounts).sort((a, b) => b[1] - a[1])[0];
+      const peakText = peakEntry ? `${String(peakEntry[0]).padStart(2, '0')}h–${String((Number(peakEntry[0]) + 1) % 24).padStart(2, '0')}h` : '—';
+      const starDish = topDishes[0];
+      const todayIso = todayIsoLocal();
+      const todayGuests = (state.reservations || [])
+        .filter((r) => r.date_reservation === todayIso && (r.statut === 'en_attente' || r.statut === 'confirmee'))
+        .reduce((s, r) => s + (Number(r.nb_personnes) || 0), 0);
+
+      insightsEl.innerHTML = `
+        <div class="insight-card">
+          <div class="insight-label">Plat star</div>
+          <div class="insight-value" title="${escapeHtml(starDish ? starDish.name : '—')}">${escapeHtml(starDish ? starDish.name : '—')}</div>
+          <div class="insight-sub tabular">${starDish ? `${starDish.qty} vendu${starDish.qty > 1 ? 's' : ''}` : 'Aucune vente'}</div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-label">Heure de pointe</div>
+          <div class="insight-value tabular">${escapeHtml(peakText)}</div>
+          <div class="insight-sub tabular">${peakEntry ? `${peakEntry[1]} commande${peakEntry[1] > 1 ? 's' : ''}` : 'En attente de données'}</div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-label">Couverts aujourd’hui</div>
+          <div class="insight-value tabular">${todayGuests} pers.</div>
+          <div class="insight-sub">${pendingResAll} demande${pendingResAll > 1 ? 's' : ''} à confirmer</div>
+        </div>
+        <div class="insight-card">
+          <div class="insight-label">Part à emporter</div>
+          <div class="insight-value tabular">${empPct} %</div>
+          <div class="insight-sub tabular">${empValid.length} cmd · ${formatFCFA(empRev)}</div>
+        </div>
+      `;
+    }
+
+    // Graphique empilé en barres (Sur place = Or / À emporter = Bleu)
+    const { unit, buckets } = buildStackedChartSeries(sum.valid, state.dashPeriod);
+    $('chart-unit-label').textContent = unit;
+    const maxRev = Math.max(1, ...buckets.map((b) => b.rev));
+    $('dash-bar-chart').innerHTML = buckets
+      .map((b) => {
+        const dinePctBar = b.dineRev > 0 ? Math.max(4, Math.round((b.dineRev / maxRev) * 100)) : 0;
+        const empPctBar = b.empRev > 0 ? Math.max(4, Math.round((b.empRev / maxRev) * 100)) : 0;
+        const tip = `${b.label} : ${formatFCFA(b.rev)} (Sur place : ${formatFCFA(b.dineRev)} · À emporter : ${formatFCFA(b.empRev)} · ${b.count} cmd)`;
+        return `
+          <div class="bar-col" title="${escapeHtml(tip)}">
+            <div class="bar-val tabular">${b.rev > 0 ? (b.rev >= 1000 ? `${Math.round(b.rev / 1000)}k` : b.rev) : ''}</div>
+            <div class="bar-track is-stacked">
+              ${empPctBar > 0 ? `<div class="bar-seg is-emp" style="height:${empPctBar}%"></div>` : ''}
+              ${dinePctBar > 0 ? `<div class="bar-seg is-dine" style="height:${dinePctBar}%"></div>` : ''}
+              ${b.rev === 0 ? `<div class="bar-fill is-zero" style="height:2%"></div>` : ''}
+            </div>
+            <div class="bar-label">${escapeHtml(b.label)}</div>
+          </div>
+        `;
+      })
+      .join('');
+
     const maxQty = Math.max(1, ...topDishes.map((d) => d.qty));
     $('dash-top-dishes').innerHTML = topDishes.length
       ? topDishes
@@ -734,8 +1037,7 @@
     // Tables les plus actives (sépare les commandes À emporter)
     const tableMap = {};
     sum.valid.forEach((o) => {
-      const parsed = parseClientFromNote(o.note_client);
-      const isTakeaway = o.order_mode === 'emporter' || parsed.orderMode === 'emporter';
+      const isTakeaway = isOrderTakeaway(o);
       const k = isTakeaway ? 'emporter' : `table-${o.table_num}`;
       const label = isTakeaway ? 'À emporter' : `Table ${o.table_num}`;
       if (!tableMap[k]) tableMap[k] = { label, count: 0, rev: 0 };
@@ -930,6 +1232,7 @@
                   ? `<button type="button" class="btn-status primary" data-next="${order.id}" data-status="${meta.next}">${meta.nextLabel}</button>`
                   : ''
               }
+              <button type="button" class="btn-status" data-open-ticket="${order.id}" style="flex:0 0 auto;min-width:auto;">Ticket</button>
               <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-status" style="text-align:center;">WhatsApp</a>
               ${
                 order.statut !== 'annulee' && order.statut !== 'servie'
@@ -943,6 +1246,10 @@
         `;
       })
       .join('');
+
+    grid.querySelectorAll('[data-open-ticket]').forEach((btn) => {
+      btn.addEventListener('click', () => openTicketModal(btn.dataset.openTicket));
+    });
 
     grid.querySelectorAll('[data-next]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -1030,6 +1337,7 @@
     state.knownResIds = new Set(list.map((r) => r.id));
     state.resInitialLoaded = true;
 
+    renderDashboard();
     renderReservations();
   }
 
@@ -1184,10 +1492,180 @@
     });
   }
 
+  /* ---- Rapport du jour (Z de caisse) & Ticket 80mm ---- */
+  function openZReportModal() {
+    const todayOrders = filterOrdersByPeriod(state.orders, 'day');
+    const sum = computeSummary(todayOrders);
+    const dineValid = sum.valid.filter((o) => !isOrderTakeaway(o));
+    const empValid = sum.valid.filter((o) => isOrderTakeaway(o));
+    const dineRev = dineValid.reduce((s, o) => s + (Number(o.total_fcfa) || 0), 0);
+    const empRev = empValid.reduce((s, o) => s + (Number(o.total_fcfa) || 0), 0);
+
+    const todayIso = todayIsoLocal();
+    const todayRes = (state.reservations || []).filter((r) => r.date_reservation === todayIso);
+    const confirmedRes = todayRes.filter((r) => r.statut === 'confirmee' || r.statut === 'terminee');
+    const pendingRes = todayRes.filter((r) => r.statut === 'en_attente');
+    const guests = todayRes
+      .filter((r) => r.statut !== 'refusee')
+      .reduce((s, r) => s + (Number(r.nb_personnes) || 0), 0);
+
+    const dishMap = {};
+    sum.valid.forEach((o) => {
+      (o.items_json || []).forEach((it) => {
+        const name = it.nom || 'Plat';
+        if (!dishMap[name]) dishMap[name] = { name, qty: 0, rev: 0 };
+        dishMap[name].qty += Number(it.quantite) || 0;
+        dishMap[name].rev += Number(it.sous_total_fcfa) || 0;
+      });
+    });
+    const topDishes = Object.values(dishMap)
+      .sort((a, b) => b.qty - a.qty || b.rev - a.rev)
+      .slice(0, 5);
+
+    const dateLabel = new Intl.DateTimeFormat('fr-FR', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    }).format(new Date());
+
+    const goal = Math.max(10000, Number(state.dailyGoal) || 150000);
+    const goalPct = Math.round((sum.revenue / goal) * 100);
+
+    $('zreport-content').innerHTML = `
+      <div class="zreport-head">
+        <div style="font-family:var(--font-display);font-size:18px;font-weight:700;">${escapeHtml(state.restaurant.nom)}</div>
+        <div style="font-size:12px;color:var(--ink-secondary);margin-top:2px;">Rapport de clôture — ${escapeHtml(dateLabel)}</div>
+      </div>
+
+      <div class="zreport-row is-total">
+        <span>CA du jour</span>
+        <span class="tabular">${formatFCFA(sum.revenue)}</span>
+      </div>
+      <div class="zreport-row"><span>Commandes valides</span><strong class="tabular">${sum.validCount}</strong></div>
+      <div class="zreport-row"><span>Commandes annulées</span><strong class="tabular">${sum.cancelled}</strong></div>
+      <div class="zreport-row"><span>Panier moyen</span><strong class="tabular">${formatFCFA(sum.avg)}</strong></div>
+      <div class="zreport-row"><span>Objectif quotidien</span><strong class="tabular">${goalPct} % (${formatFCFA(goal)})</strong></div>
+
+      <div class="zreport-section-title">Par canal</div>
+      <div class="zreport-row"><span>Sur place (${dineValid.length} cmd)</span><strong class="tabular">${formatFCFA(dineRev)}</strong></div>
+      <div class="zreport-row"><span>À emporter (${empValid.length} cmd)</span><strong class="tabular">${formatFCFA(empRev)}</strong></div>
+
+      <div class="zreport-section-title">Réservations du jour</div>
+      <div class="zreport-row"><span>Total réservations</span><strong class="tabular">${todayRes.length} (${guests} pers.)</strong></div>
+      <div class="zreport-row"><span>Confirmées / Terminées</span><strong class="tabular">${confirmedRes.length}</strong></div>
+      <div class="zreport-row"><span>En attente</span><strong class="tabular">${pendingRes.length}</strong></div>
+
+      ${
+        topDishes.length
+          ? `<div class="zreport-section-title">Top 5 plats</div>
+             ${topDishes.map((d, i) => `<div class="zreport-row"><span>#${i + 1} ${escapeHtml(d.name)} (${d.qty}×)</span><strong class="tabular">${formatFCFA(d.rev)}</strong></div>`).join('')}`
+          : ''
+      }
+    `;
+
+    const waLines = [
+      `*📊 Rapport du jour — ${state.restaurant.nom}*`,
+      `🗓️ ${dateLabel}`,
+      '',
+      `💰 *CA total : ${formatFCFA(sum.revenue)}* (${goalPct}% de l'objectif)`,
+      `🧾 Commandes valides : ${sum.validCount} (${sum.cancelled} annulée${sum.cancelled > 1 ? 's' : ''})`,
+      `📈 Panier moyen : ${formatFCFA(sum.avg)}`,
+      '',
+      `🍽️ Sur place : ${dineValid.length} cmd — ${formatFCFA(dineRev)}`,
+      `🛍️ À emporter : ${empValid.length} cmd — ${formatFCFA(empRev)}`,
+      `📅 Réservations : ${todayRes.length} (${guests} pers., ${pendingRes.length} en attente)`,
+    ];
+    if (topDishes.length) {
+      waLines.push('', '*🔥 Top plats :*');
+      topDishes.forEach((d, i) => waLines.push(`${i + 1}. ${d.name} — ${d.qty}× (${formatFCFA(d.rev)})`));
+    }
+    const text = waLines.join('\n');
+    state.lastZReportText = text;
+    const phone = String(state.restaurant.whatsapp || '+2250172134141').replace(/[^\d]/g, '');
+    $('zreport-wa-link').href = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+    $('zreport-modal').classList.add('open');
+  }
+
+  function printHtmlAsTicket(innerHtml) {
+    const root = $('print-ticket-root');
+    if (!root) return;
+    root.innerHTML = `<div class="ticket-paper">${innerHtml}</div>`;
+    document.body.classList.add('printing-ticket');
+    const cleanup = () => {
+      document.body.classList.remove('printing-ticket');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1200);
+  }
+
+  function openTicketModal(orderId) {
+    const order = state.orders.find((o) => o.id === orderId);
+    if (!order) return;
+    const parsed = parseClientFromNote(order.note_client);
+    const clientName = order.client_nom || parsed.clientName;
+    const isTakeaway = isOrderTakeaway(order);
+    const itemsHtml = (order.items_json || [])
+      .map(
+        (i) =>
+          `<div class="ticket-line"><span>${i.quantite}x ${escapeHtml(i.nom)}</span><span>${formatFCFA(i.sous_total_fcfa)}</span></div>`
+      )
+      .join('');
+
+    const html = `
+      <div class="ticket-center">
+        <strong style="font-size:15px;">${escapeHtml(state.restaurant.nom)}</strong><br />
+        <span>${escapeHtml(state.restaurant.sousTitre || "Saveurs d'ici et d'ailleurs")}</span><br />
+        <span>Tél : ${escapeHtml(state.restaurant.telephone || '07 00 99 18 38')}</span>
+      </div>
+      <div class="ticket-sep"></div>
+      <div class="ticket-line"><strong>CMD #${escapeHtml(order.numero_commande)}</strong><span>${formatDateShort(order.created_at)} ${formatTime(order.created_at)}</span></div>
+      <div class="ticket-line"><span>Mode :</span><strong>${isTakeaway ? `À EMPORTER${parsed.pickupTime ? ` (${escapeHtml(parsed.pickupTime)})` : ''}` : `TABLE ${escapeHtml(order.table_num)}`}</strong></div>
+      ${clientName ? `<div class="ticket-line"><span>Client :</span><span>${escapeHtml(clientName)}</span></div>` : ''}
+      ${parsed.phone ? `<div class="ticket-line"><span>Tél :</span><span>${escapeHtml(parsed.phone)}</span></div>` : ''}
+      <div class="ticket-sep"></div>
+      ${itemsHtml}
+      ${parsed.noteText ? `<div class="ticket-sep"></div><div>Note : ${escapeHtml(parsed.noteText)}</div>` : ''}
+      <div class="ticket-sep"></div>
+      <div class="ticket-line ticket-total"><span>TOTAL</span><span>${formatFCFA(order.total_fcfa)}</span></div>
+      <div class="ticket-sep"></div>
+      <div class="ticket-center">Merci pour votre confiance !</div>
+    `;
+    $('ticket-preview-content').innerHTML = html;
+    $('ticket-modal').dataset.lastHtml = html;
+    $('ticket-modal').classList.add('open');
+  }
+
   /* ---- Plats, Prix & Disponibilité ---- */
   function renderMenuManager() {
-    const plats = getPlats();
-    const catById = Object.fromEntries(getCategories().map((c) => [c.id, c.nom]));
+    const allPlats = getPlats();
+    const categories = getCategories();
+    const catById = Object.fromEntries(categories.map((c) => [c.id, c.nom]));
+
+    const catSelect = $('admin-menu-cat');
+    if (catSelect) {
+      const currentVal = state.menuCat || 'all';
+      catSelect.innerHTML =
+        `<option value="all">Toutes catégories (${allPlats.length})</option>` +
+        categories
+          .map((c) => {
+            const cnt = allPlats.filter((p) => p.categorie_id === c.id).length;
+            return `<option value="${c.id}" ${c.id === currentVal ? 'selected' : ''}>${escapeHtml(c.nom)} (${cnt})</option>`;
+          })
+          .join('');
+    }
+
+    const q = (state.menuSearch || '').trim().toLowerCase();
+    const plats = allPlats.filter((p) => {
+      if (state.menuCat !== 'all' && p.categorie_id !== state.menuCat) return false;
+      if (state.menuUnavailOnly && p.disponible) return false;
+      if (q && !`${p.nom} ${p.description || ''} ${catById[p.categorie_id] || ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    if (!plats.length) {
+      $('admin-menu-list').innerHTML = `<p class="breakdown-empty" style="padding:18px 0;text-align:center;">Aucun plat ne correspond à votre filtre.</p>`;
+      return;
+    }
 
     $('admin-menu-list').innerHTML = plats
       .map(
@@ -1516,6 +1994,37 @@
         renderDashboard();
       });
     });
+    document.querySelectorAll('[data-go-tab]').forEach((el) => {
+      el.addEventListener('click', () => switchTab(el.dataset.goTab));
+    });
+    $('btn-open-zreport').addEventListener('click', openZReportModal);
+    $('btn-zreport-copy').addEventListener('click', async () => {
+      if (!state.lastZReportText) return;
+      try {
+        await navigator.clipboard.writeText(state.lastZReportText);
+        showToast('Résumé copié !');
+      } catch {
+        showToast('Copie impossible sur cet appareil.');
+      }
+    });
+    $('btn-zreport-print').addEventListener('click', () => {
+      const html = $('zreport-content').innerHTML;
+      printHtmlAsTicket(`<div style="font-family:var(--font-sans, sans-serif);font-size:12px;">${html}</div>`);
+    });
+    $('btn-print-ticket').addEventListener('click', () => {
+      const html = $('ticket-modal').dataset.lastHtml || $('ticket-preview-content').innerHTML;
+      printHtmlAsTicket(html);
+    });
+    $('btn-edit-goal').addEventListener('click', () => {
+      const val = window.prompt('Objectif de chiffre d’affaires du jour (en FCFA) :', String(state.dailyGoal));
+      if (val === null) return;
+      const num = Math.max(10000, Math.round(Number(String(val).replace(/[^\d]/g, '')) || 0));
+      if (!num) return;
+      state.dailyGoal = num;
+      try { localStorage.setItem(DAILY_GOAL_KEY, String(num)); } catch { /* ignore */ }
+      renderDashboard();
+      showToast(`Objectif fixé à ${formatFCFA(num)}`);
+    });
     $('btn-export-csv').addEventListener('click', exportOrdersCsv);
     $('btn-dash-refresh').addEventListener('click', () => {
       loadOrders();
@@ -1586,13 +2095,34 @@
       loadOrders();
     });
 
+    $('admin-menu-search').addEventListener('input', (e) => {
+      state.menuSearch = e.target.value;
+      renderMenuManager();
+    });
+    $('admin-menu-cat').addEventListener('change', (e) => {
+      state.menuCat = e.target.value;
+      renderMenuManager();
+    });
+    $('admin-menu-unavail').addEventListener('change', (e) => {
+      state.menuUnavailOnly = e.target.checked;
+      renderMenuManager();
+    });
+
     $('btn-new-dish').addEventListener('click', () => openDishModal(null));
     $('dish-form').addEventListener('submit', saveDishFromModal);
-    document.querySelectorAll('[data-close="dish-modal"]').forEach((b) =>
-      b.addEventListener('click', closeDishModal)
+    document.querySelectorAll('[data-close]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const target = $(b.dataset.close);
+        if (target) target.classList.remove('open');
+      })
     );
-    $('dish-modal').addEventListener('click', (e) => {
-      if (e.target === $('dish-modal')) closeDishModal();
+    ['dish-modal', 'zreport-modal', 'ticket-modal'].forEach((id) => {
+      const m = $(id);
+      if (m) {
+        m.addEventListener('click', (e) => {
+          if (e.target === m) m.classList.remove('open');
+        });
+      }
     });
 
     $('qr-base-url').addEventListener('input', (e) => { state.qr.baseUrl = e.target.value; renderQrCodes(); });

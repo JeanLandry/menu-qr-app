@@ -212,8 +212,14 @@
 
       <!-- Bandeau d'informations de l'affiche -->
       <div class="info-strip">
-        <span id="info-horaires">Petit-déj 7h–10h · Déj &amp; Dîner dès 11h</span>
-        <a id="info-tel" href="tel:+2250700991838" class="info-phone">07 00 99 18 38</a>
+        <div class="info-strip-left">
+          <span id="open-status-pill" class="open-pill">Ouvert</span>
+          <span id="info-horaires">Petit-déj 7h–10h · Déj &amp; Dîner dès 11h</span>
+        </div>
+        <div class="info-strip-right">
+          <button id="btn-open-reserve" type="button" class="info-reserve-btn">Réserver</button>
+          <a id="info-tel" href="tel:+2250700991838" class="info-phone">07 00 99 18 38</a>
+        </div>
       </div>
 
       <!-- Filtres de catégories horizontaux -->
@@ -234,6 +240,13 @@
           autocomplete="off"
         />
       </label>
+      <div id="reorder-banner" class="reorder-banner hidden">
+        <div class="reorder-text">
+          <strong>Recommander en 1 clic</strong>
+          <span id="reorder-summary">—</span>
+        </div>
+        <button id="btn-reorder-last" type="button" class="reorder-btn">+ Ajouter</button>
+      </div>
     </div>
 
     <!-- Cartes plats -->
@@ -277,6 +290,10 @@
           <button id="btn-edit-client" type="button" class="cart-client-edit">Modifier</button>
         </div>
         <div id="cart-modal-items"></div>
+        <div id="cart-upsell" class="upsell-strip hidden">
+          <div class="upsell-title">Envie d’une boisson fraîche ?</div>
+          <div id="cart-upsell-list" class="upsell-list"></div>
+        </div>
         <label class="field-label" for="order-note">
           Instruction spéciale (optionnel)
           <textarea

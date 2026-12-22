@@ -124,6 +124,9 @@
             <button type="button" class="cat-chip" data-period="month">Mois</button>
             <button type="button" class="cat-chip" data-period="all">Tout</button>
           </div>
+          <button id="btn-open-zreport" type="button" class="link-btn dash-z-btn" style="font-size:12px;">
+            Rapport du jour
+          </button>
           <button id="btn-export-csv" type="button" class="link-btn" style="font-size:12px;">
             Exporter CSV
           </button>
@@ -141,7 +144,10 @@
             <span id="cmp-day-count" class="compare-pill tabular">0 cmd</span>
           </div>
           <div id="cmp-day-rev" class="compare-value tabular">0 FCFA</div>
-          <div id="cmp-day-sub" class="compare-sub tabular">Panier moy. : 0 FCFA</div>
+          <div class="compare-sub-row">
+            <span id="cmp-day-sub" class="compare-sub tabular">Panier moy. : 0 FCFA</span>
+            <span id="cmp-day-delta" class="compare-delta hidden tabular"></span>
+          </div>
         </article>
         <article class="compare-card" data-jump-period="week">
           <div class="compare-head">
@@ -161,8 +167,70 @@
         </article>
       </div>
 
+      <!-- Répartition par canal : Sur place / À emporter / Réservations -->
+      <div class="dash-channels-grid">
+        <article class="channel-card is-dine" data-go-tab="orders">
+          <div class="channel-head">
+            <span class="channel-tag">Sur place</span>
+            <span id="ch-dine-share" class="channel-share tabular">0 %</span>
+          </div>
+          <div id="ch-dine-rev" class="channel-value tabular">0 FCFA</div>
+          <div id="ch-dine-sub" class="channel-sub tabular">0 commande</div>
+        </article>
+        <article class="channel-card is-takeaway" data-go-tab="orders">
+          <div class="channel-head">
+            <span class="channel-tag">À emporter</span>
+            <span id="ch-emp-share" class="channel-share tabular">0 %</span>
+          </div>
+          <div id="ch-emp-rev" class="channel-value tabular">0 FCFA</div>
+          <div id="ch-emp-sub" class="channel-sub tabular">0 commande · 0 en cours</div>
+        </article>
+        <article class="channel-card is-reserve" data-go-tab="reservations">
+          <div class="channel-head">
+            <span class="channel-tag">Réservations</span>
+            <span id="ch-res-pending" class="channel-share tabular">0 en attente</span>
+          </div>
+          <div id="ch-res-count" class="channel-value tabular">0 réserv.</div>
+          <div id="ch-res-sub" class="channel-sub tabular">0 couvert prévu</div>
+        </article>
+      </div>
+
+      <!-- Objectif de chiffre d'affaires du jour -->
+      <div class="goal-card">
+        <div class="goal-head">
+          <div>
+            <span class="goal-title">Objectif du jour</span>
+            <span id="goal-label" class="goal-label tabular">0 / 150 000 FCFA (0 %)</span>
+          </div>
+          <button id="btn-edit-goal" type="button" class="qr-card-btn">Modifier</button>
+        </div>
+        <div class="goal-track">
+          <div id="goal-fill" class="goal-fill" style="width:0%"></div>
+        </div>
+        <p id="goal-sub" class="goal-sub tabular">Définissez votre objectif quotidien pour suivre votre progression en direct.</p>
+      </div>
+
+      <!-- Opérations en direct : À emporter & Prochaines réservations -->
+      <div class="dash-live-grid">
+        <div class="admin-panel">
+          <div class="dash-card-head">
+            <h3 class="dash-card-title">À emporter en cours</h3>
+            <button type="button" class="cart-client-edit" data-go-tab="orders">Tout voir</button>
+          </div>
+          <div id="dash-takeaway-list" class="dash-live-list"></div>
+        </div>
+
+        <div class="admin-panel">
+          <div class="dash-card-head">
+            <h3 class="dash-card-title">Prochaines réservations</h3>
+            <button type="button" class="cart-client-edit" data-go-tab="reservations">Tout voir</button>
+          </div>
+          <div id="dash-reservations-list" class="dash-live-list"></div>
+        </div>
+      </div>
+
       <!-- KPI de la période sélectionnée -->
-      <div class="kpi-grid">
+      <div class="kpi-grid" style="margin-top:14px;">
         <div class="kpi-card">
           <div class="kpi-label">Chiffre d’affaires</div>
           <div id="dkpi-revenue" class="kpi-value tabular">0 FCFA</div>
@@ -185,12 +253,21 @@
         </div>
       </div>
 
+      <!-- Indicateurs clés automatiques (Insights) -->
+      <div id="dash-insights" class="insights-grid"></div>
+
       <!-- Graphiques & Classements -->
       <div class="dash-grid dash-grid-3">
         <div class="admin-panel dash-span-3">
-          <div class="dash-card-head">
-            <h3 class="dash-card-title">Évolution du chiffre d’affaires</h3>
-            <span id="chart-unit-label" class="section-count"></span>
+          <div class="dash-card-head" style="flex-wrap:wrap;">
+            <div>
+              <h3 class="dash-card-title">Évolution du chiffre d’affaires</h3>
+              <span id="chart-unit-label" class="section-count"></span>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-dot is-dine"></span>Sur place</span>
+              <span class="legend-item"><span class="legend-dot is-emp"></span>À emporter</span>
+            </div>
           </div>
           <div id="dash-bar-chart" class="bar-chart"></div>
         </div>
@@ -205,8 +282,8 @@
 
         <div class="admin-panel">
           <div class="dash-card-head">
-            <h3 class="dash-card-title">Tables les plus actives</h3>
-            <span class="section-count">CA par table</span>
+            <h3 class="dash-card-title">Tables &amp; À emporter</h3>
+            <span class="section-count">CA par canal / table</span>
           </div>
           <div id="dash-top-tables" class="breakdown-list"></div>
         </div>
@@ -313,6 +390,15 @@
           </button>
         </div>
         <div id="admin-menu-notice" class="qr-warn-banner hidden" style="margin-bottom:12px;"></div>
+        <div class="menu-admin-toolbar">
+          <input id="admin-menu-search" type="search" class="field-input" placeholder="Rechercher un plat…" autocomplete="off" />
+          <select id="admin-menu-cat" class="field-input" style="flex:0 1 200px;">
+            <option value="all">Toutes catégories</option>
+          </select>
+          <label class="qr-check" style="font-size:12.5px;font-weight:700;white-space:nowrap;">
+            <input id="admin-menu-unavail" type="checkbox" /> Épuisés uniquement
+          </label>
+        </div>
         <div id="admin-menu-list"></div>
       </div>
     </section>
@@ -469,6 +555,49 @@
       </div>
     </div>
   </div>
+
+  <!-- Modale Rapport du jour (Z de caisse) -->
+  <div id="zreport-modal" class="modal-backdrop print-hidden" role="dialog" aria-modal="true" aria-labelledby="zreport-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="zreport-title" class="modal-title">Rapport du jour</h2>
+        <button type="button" class="btn-close" data-close="zreport-modal" aria-label="Fermer">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="zreport-content" class="zreport-sheet"></div>
+      </div>
+      <div class="modal-footer" style="gap:8px;">
+        <a id="zreport-wa-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary-full">
+          Envoyer sur WhatsApp
+        </a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;">
+          <button id="btn-zreport-copy" type="button" class="btn-secondary-full">Copier le résumé</button>
+          <button id="btn-zreport-print" type="button" class="btn-secondary-full">Imprimer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Ticket de caisse / Cuisine (80mm) -->
+  <div id="ticket-modal" class="modal-backdrop print-hidden" role="dialog" aria-modal="true" aria-labelledby="ticket-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="ticket-title" class="modal-title">Ticket cuisine / caisse</h2>
+        <button type="button" class="btn-close" data-close="ticket-modal" aria-label="Fermer">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="ticket-preview-content" class="ticket-paper"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-print-ticket" type="button" class="btn-status primary" style="width:100%;padding:12px 18px;font-size:14px;">
+          Imprimer le ticket (80 mm)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zone dédiée à l'impression d'un ticket 80mm -->
+  <div id="print-ticket-root" aria-hidden="true"></div>
 
   <div id="toast" class="toast print-hidden" role="status" aria-live="polite"></div>
 

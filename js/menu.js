@@ -27,6 +27,7 @@
   const ORDER_MODE_KEY = 'mqr_pdv_order_mode_v1';
   const PICKUP_TIME_KEY = 'mqr_pdv_pickup_time_v1';
   const WELCOMED_SESSION_KEY = 'mqr_pdv_welcomed_v1';
+  const LAST_ORDERS_KEY = 'mqr_pdv_last_orders_v1';
 
   const safeLsGet = (key, fallback = '') => {
     try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
@@ -34,6 +35,50 @@
   const safeLsSet = (key, val) => {
     try { localStorage.setItem(key, val); } catch { /* ignorer si stockage bloqué */ }
   };
+
+  function getLastSavedOrder() {
+    try {
+      const list = JSON.parse(localStorage.getItem(LAST_ORDERS_KEY) || '[]');
+      return Array.isArray(list) && list.length ? list[0] : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function rememberOrder(order) {
+    try {
+      const prev = JSON.parse(localStorage.getItem(LAST_ORDERS_KEY) || '[]');
+      const items = (order.items_json || []).map((it) => ({
+        plat_id: it.plat_id,
+        variant_id: it.variant_id || null,
+        side: it.side || '',
+        nom: it.nom,
+        quantite: Number(it.quantite) || 1,
+      }));
+      if (!items.length) return;
+      const entry = { at: new Date().toISOString(), total_fcfa: order.total_fcfa, items };
+      const next = [entry, ...(Array.isArray(prev) ? prev : [])].slice(0, 3);
+      localStorage.setItem(LAST_ORDERS_KEY, JSON.stringify(next));
+    } catch {
+      // ignorer si stockage bloqué
+    }
+  }
+
+  function isRestaurantOpenNow() {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Africa/Abidjan',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date());
+      const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 12);
+      return h >= 7 && h < 23;
+    } catch {
+      const h = new Date().getHours();
+      return h >= 7 && h < 23;
+    }
+  }
 
   function defaultTodayIso() {
     const d = new Date();
@@ -277,6 +322,13 @@
 
     const infoHoraires = $('info-horaires');
     if (infoHoraires) infoHoraires.textContent = state.restaurant.horaires || 'Petit-déj 7h–10h · Déj & Dîner dès 11h';
+
+    const openPill = $('open-status-pill');
+    if (openPill) {
+      const open = isRestaurantOpenNow();
+      openPill.classList.toggle('is-closed', !open);
+      openPill.textContent = open ? 'Ouvert' : 'Fermé · 7h';
+    }
 
     const infoTel = $('info-tel');
     if (infoTel) {
@@ -527,6 +579,100 @@
     $('cart-modal-items').querySelectorAll('[data-modal-dec]').forEach((b) =>
       b.addEventListener('click', () => changeCartKeyQty(b.dataset.modalDec, -1))
     );
+    renderCartUpsell(items);
+  }
+
+  function renderCartUpsell(cartItems) {
+    const wrap = $('cart-upsell');
+    const listEl = $('cart-upsell-list');
+    if (!wrap || !listEl) return;
+
+    const cats = getCategories();
+    const drinkCatIds = new Set(
+      cats
+        .filter((c) => /boisson|jus|rafra|chaude|caf/i.test(`${c.id || ''} ${c.nom || ''}`))
+        .map((c) => c.id)
+    );
+    if (!drinkCatIds.size || !cartItems.length) {
+      wrap.classList.add('hidden');
+      return;
+    }
+
+    const hasDrink = cartItems.some((it) => {
+      const d = state.plats.find((p) => p.id === it.plat_id);
+      return d && drinkCatIds.has(d.categorie_id);
+    });
+    if (hasDrink) {
+      wrap.classList.add('hidden');
+      return;
+    }
+
+    const suggestions = state.plats
+      .filter((p) => p.disponible && drinkCatIds.has(p.categorie_id))
+      .slice(0, 3);
+    if (!suggestions.length) {
+      wrap.classList.add('hidden');
+      return;
+    }
+
+    wrap.classList.remove('hidden');
+    listEl.innerHTML = suggestions
+      .map((d) => {
+        const activeVar = getActiveVariant(d);
+        const price = activeVar ? activeVar.prix_fcfa : d.prix_fcfa;
+        return `<button type="button" class="upsell-chip" data-upsell-add="${d.id}">+ ${escapeHtml(d.nom)} <span class="tabular">${formatFCFA(price)}</span></button>`;
+      })
+      .join('');
+    listEl.querySelectorAll('[data-upsell-add]').forEach((btn) => {
+      btn.addEventListener('click', () => addDish(btn.dataset.upsellAdd));
+    });
+  }
+
+  function renderReorderBanner() {
+    const banner = $('reorder-banner');
+    const sumEl = $('reorder-summary');
+    if (!banner || !sumEl) return;
+    const last = getLastSavedOrder();
+    if (!last || !Array.isArray(last.items) || !last.items.length) {
+      banner.classList.add('hidden');
+      return;
+    }
+    const valid = last.items.filter((it) => state.plats.some((p) => p.id === it.plat_id && p.disponible));
+    if (!valid.length) {
+      banner.classList.add('hidden');
+      return;
+    }
+    sumEl.textContent = valid.map((it) => `${it.quantite}× ${it.nom}`).join(', ');
+    banner.classList.remove('hidden');
+  }
+
+  function applyLastOrderToCart() {
+    const last = getLastSavedOrder();
+    if (!last || !Array.isArray(last.items)) return;
+    let added = 0;
+    last.items.forEach((it) => {
+      const dish = state.plats.find((p) => p.id === it.plat_id && p.disponible);
+      if (!dish) return;
+      const key = buildCartKey(dish.id, it.variant_id || null, it.side || '');
+      const existing = state.cart[key];
+      state.cart[key] = {
+        platId: dish.id,
+        variantId: it.variant_id || null,
+        side: it.side || '',
+        quantite: Math.min(50, (existing ? existing.quantite : 0) + (Number(it.quantite) || 1)),
+      };
+      added += 1;
+    });
+    if (!added) {
+      showToast('Ces plats ne sont plus disponibles.');
+      return;
+    }
+    saveCart();
+    renderMenu();
+    renderCartBar();
+    renderCartModal();
+    openModal('cart-modal');
+    showToast('Dernière commande ajoutée au panier !');
   }
 
   function setWelcomeMode(mode) {
@@ -845,6 +991,8 @@
       const waUrl = buildWhatsAppUrl(order, state.restaurant);
       state.lastOrder = order;
       state.lastWhatsAppUrl = waUrl;
+      rememberOrder(order);
+      renderReorderBanner();
 
       state.cart = {};
       saveCart();
@@ -886,6 +1034,16 @@
     const welcomeForm = $('welcome-form');
     if (welcomeForm) {
       welcomeForm.addEventListener('submit', handleWelcomeSubmit);
+    }
+
+    const openReserveBtn = $('btn-open-reserve');
+    if (openReserveBtn) {
+      openReserveBtn.addEventListener('click', () => openWelcomeScreen('reservation'));
+    }
+
+    const reorderBtn = $('btn-reorder-last');
+    if (reorderBtn) {
+      reorderBtn.addEventListener('click', applyLastOrderToCart);
     }
 
     const browseAfterRes = $('btn-res-browse-menu');
@@ -951,6 +1109,7 @@
       renderHeader();
       renderMenu();
       renderCartBar();
+      renderReorderBanner();
     });
   }
 
@@ -966,6 +1125,7 @@
   renderCategories();
   renderMenu();
   renderCartBar();
+  renderReorderBanner();
   bindEvents();
 
   // Afficher le formulaire d'accueil (Sur place / À emporter / Réserver) à chaque ouverture
@@ -987,6 +1147,7 @@
     renderCategories();
     renderMenu();
     renderCartBar();
+    renderReorderBanner();
     if ($('welcome-screen') && !$('welcome-screen').classList.contains('hidden')) {
       renderWelcomeScreen();
     }
