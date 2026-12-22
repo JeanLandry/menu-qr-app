@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Maquis de la Lagune — Menu QR & Commande WhatsApp</title>
-  <meta name="description" content="Consultez notre carte depuis votre table, composez votre panier en FCFA et commandez instantanément sur WhatsApp." />
-  <meta name="theme-color" content="#C2591A" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23C2591A'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='28' font-weight='700' fill='%23fff'%3EML%3C/text%3E%3C/svg%3E" />
+  <title>Petit Dakar - Vridi — Menu QR & Commande WhatsApp</title>
+  <meta name="description" content="Petit Dakar - Vridi : Saveurs d'ici et d'ailleurs. Petit-déjeuner, Tchep, Yassa, Grillades et Boissons. Commandez depuis votre table sur WhatsApp." />
+  <meta name="theme-color" content="#141210" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23141210'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='26' font-weight='700' fill='%23D49A1A'%3EPD%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -14,14 +14,14 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- En-tête fixe avec badge Table X + filtres de catégories horizontaux -->
-    <header class="menu-header">
+    <!-- En-tête noir & or inspiré de l'affiche Petit Dakar - Vridi -->
+    <header class="menu-header is-dark">
       <div class="header-inner">
         <div class="brand">
-          <div id="brand-mark" class="brand-mark" aria-hidden="true">ML</div>
+          <div id="brand-mark" class="brand-mark" aria-hidden="true">PD</div>
           <div class="brand-text">
-            <h1 id="brand-name" class="brand-name">Maquis de la Lagune</h1>
-            <p id="brand-sub" class="brand-sub">Cuisine ivoirienne braisée · Cocody, Abidjan</p>
+            <h1 id="brand-name" class="brand-name">Petit Dakar - Vridi</h1>
+            <p id="brand-sub" class="brand-sub">Saveurs d'ici et d'ailleurs · Vridi, Abidjan</p>
           </div>
         </div>
 
@@ -42,7 +42,7 @@
           <a
             href="/admin"
             class="icon-link"
-            title="Ouvrir le tableau de bord /admin"
+            title="Ouvrir le tableau de bord /admin et QR Codes"
             aria-label="Tableau de bord administrateur"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -53,6 +53,12 @@
             </svg>
           </a>
         </div>
+      </div>
+
+      <!-- Bandeau d'informations de l'affiche -->
+      <div class="info-strip">
+        <span id="info-horaires">Petit-déj 7h–10h · Déj &amp; Dîner dès 11h</span>
+        <a id="info-tel" href="tel:+2250700991838" class="info-phone">07 00 99 18 38</a>
       </div>
 
       <!-- Filtres de catégories horizontaux -->
@@ -69,17 +75,22 @@
         <input
           id="search-input"
           type="search"
-          placeholder="Rechercher un plat, boisson, braisé…"
+          placeholder="Rechercher : Tchep, Yassa, carpe, bissap, omelette…"
           autocomplete="off"
         />
       </label>
+    </div>
+
+    <!-- Rappel accompagnement offert -->
+    <div class="promo-strip">
+      <strong>1 accompagnement offert</strong> avec chaque grillade ou assiette de brochettes : alloco, attiéké, riz blanc ou frites.
     </div>
 
     <!-- Cartes plats -->
     <main id="menu-content" class="menu-content"></main>
 
     <footer class="footer-note">
-      Prix affichés en francs CFA · <a href="/admin">Accès restaurateur (/admin)</a>
+      Prix en francs CFA · Tél. <a id="footer-tel" href="tel:+2250700991838">07 00 99 18 38</a> · <a href="/admin">Espace /admin &amp; QR Codes</a>
     </footer>
   </div>
 
@@ -118,7 +129,7 @@
             id="order-note"
             class="field-input"
             rows="2"
-            placeholder="Ex : piment à part, sans oignon, bien cuit…"
+            placeholder="Ex : Tchep rouge, piment à part, sans oignon…"
           ></textarea>
         </label>
       </div>
@@ -153,7 +164,7 @@
         <p id="confirm-order-num" style="margin:0;font-weight:800;font-size:17px;">Commande #102 · Table 1</p>
         <p id="confirm-order-total" class="tabular" style="margin:0;color:var(--accent);font-weight:800;font-size:20px;">0 FCFA</p>
         <p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">
-          La commande a été transmise à la cuisine (/admin). Si WhatsApp ne s’est pas ouvert automatiquement, appuyez ci-dessous.
+          Votre commande est enregistrée. Si WhatsApp ne s’est pas ouvert automatiquement, appuyez ci-dessous.
         </p>
       </div>
       <div class="modal-footer">
@@ -176,7 +187,7 @@
       </div>
       <div class="modal-body">
         <p style="margin:0;font-size:13px;color:var(--ink-secondary);">
-          Le numéro de table est normalement détecté via le QR Code (<code>?table=X</code>). Vous pouvez aussi le modifier ici pour tester.
+          Le numéro de table est détecté automatiquement depuis le QR Code (<code>?table=X</code>). Vous pouvez aussi le modifier ici.
         </p>
         <div id="table-picker-grid" class="table-grid"></div>
       </div>

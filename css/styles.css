@@ -1619,3 +1619,177 @@ a {
   }
 }
 
+/* ============================================================================
+   THÈME NOIR & OR — PETIT DAKAR - VRIDI (variantes, accompagnements, alertes)
+   ============================================================================ */
+
+.menu-header.is-dark {
+  background: rgba(20, 18, 16, 0.96);
+  border-bottom: 1px solid rgba(212, 154, 26, 0.35);
+  color: #FBF8F3;
+}
+
+.menu-header.is-dark .brand-mark {
+  background: #141210;
+  color: #E5B13A;
+  border: 1.5px solid #D49A1A;
+}
+
+.menu-header.is-dark .brand-name {
+  color: #FFFFFF;
+}
+
+.menu-header.is-dark .brand-sub {
+  color: #E5B13A;
+  font-weight: 600;
+}
+
+.menu-header.is-dark .table-badge {
+  background: #D49A1A;
+  color: #141210;
+}
+
+.menu-header.is-dark .icon-link {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #FBF8F3;
+}
+
+.menu-header.is-dark .icon-link:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+
+.menu-header.is-dark .cat-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F3EDE3;
+}
+
+.menu-header.is-dark .cat-chip:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #FFFFFF;
+}
+
+.menu-header.is-dark .cat-chip.active {
+  background: #D49A1A;
+  border-color: #D49A1A;
+  color: #141210;
+}
+
+.info-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 0 16px 8px;
+  font-size: 12px;
+  color: rgba(251, 248, 243, 0.8);
+}
+
+.info-phone {
+  color: #F5C95B;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.info-phone:hover {
+  text-decoration: underline;
+}
+
+.promo-strip {
+  margin: 8px 16px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: #FEF3C7;
+  border: 1px solid #F59E0B;
+  color: #78350F;
+  font-size: 12.5px;
+  line-height: 1.38;
+}
+
+.section-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.variant-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.variant-pill {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: all 0.12s ease;
+}
+
+.variant-pill:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.variant-pill.active {
+  background: #141210;
+  border-color: #141210;
+  color: #F5C95B;
+}
+
+.side-row {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.side-select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.qr-warn-banner {
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background: #FEF3C7;
+  border: 1px solid #F59E0B;
+  color: #78350F;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.qr-warn-banner.is-ok {
+  background: #DCFCE7;
+  border-color: #22C55E;
+  color: #14532D;
+}
+
+.qr-warn-banner code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  word-break: break-all;
+}
+
+

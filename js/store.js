@@ -4,13 +4,14 @@
    ============================================================================ */
 
 window.AppStore = (() => {
+  // v2 : évite les anciennes données en cache (ex: Maquis de la Lagune)
   const KEYS = {
-    restaurant: 'mqr_restaurant_v1',
-    availability: 'mqr_plats_availability_v1',
-    orders: 'mqr_commandes_v1',
+    restaurant: 'mqr_pdv_restaurant_v2',
+    availability: 'mqr_pdv_plats_availability_v2',
+    orders: 'mqr_pdv_commandes_v2',
   };
 
-  const CHANNEL_NAME = 'mqr_live_sync_v1';
+  const CHANNEL_NAME = 'mqr_pdv_live_sync_v2';
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
   function safeRead(key, fallback) {
@@ -103,10 +104,22 @@ window.AppStore = (() => {
         numero_commande: 101,
         table_num: 4,
         items_json: [
-          { plat_id: 'plat-attieke-poisson', nom: 'Attiéké Poisson Braisé', prix_fcfa: 4500, quantite: 2, sous_total_fcfa: 9000 },
-          { plat_id: 'plat-bissap', nom: 'Jus de Bissap Maison', prix_fcfa: 1000, quantite: 2, sous_total_fcfa: 2000 },
+          {
+            plat_id: 'tchep-poulet',
+            nom: 'Tchep au poulet (½ poulet)',
+            prix_fcfa: 6000,
+            quantite: 1,
+            sous_total_fcfa: 6000,
+          },
+          {
+            plat_id: 'jus-bissap',
+            nom: 'Bissap',
+            prix_fcfa: 1000,
+            quantite: 2,
+            sous_total_fcfa: 2000,
+          },
         ],
-        total_fcfa: 11000,
+        total_fcfa: 8000,
         statut: 'en_preparation',
         note_client: 'Piment à part s’il vous plaît.',
         created_at: new Date(Date.now() - 12 * 60 * 1000).toISOString(),
@@ -117,8 +130,8 @@ window.AppStore = (() => {
 
   async function createOrder({ tableNum, items, noteClient }) {
     const cleanItems = items.map((item) => ({
-      plat_id: item.id,
-      nom: item.nom,
+      plat_id: item.plat_id || item.id,
+      nom: item.displayName || item.nom,
       prix_fcfa: item.prix_fcfa,
       quantite: item.quantite,
       sous_total_fcfa: item.prix_fcfa * item.quantite,
@@ -179,7 +192,7 @@ window.AppStore = (() => {
   }
 
   function buildWhatsAppUrl(order, restaurant) {
-    const phone = String(restaurant.whatsapp || '+2250700000000').replace(/[^\d]/g, '');
+    const phone = String(restaurant.whatsapp || '+2250172134141').replace(/[^\d]/g, '');
     const lines = [
       `*Nouvelle commande #${order.numero_commande} — ${restaurant.nom}*`,
       `📍 *Table ${order.table_num}*`,

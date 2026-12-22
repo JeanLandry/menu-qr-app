@@ -1,5 +1,6 @@
 /* ============================================================================
-   Tableau de bord /admin — Commandes temps réel, plats, QR Codes & paramètres
+   Tableau de bord /admin — Petit Dakar - Vridi
+   Commandes temps réel, disponibilité plats, QR Codes imprimables & paramètres
    ============================================================================ */
 
 (() => {
@@ -53,21 +54,21 @@
   }
 
   function slugify(value) {
-    return (value || 'restaurant')
+    return (value || 'petit-dakar-vridi')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'restaurant';
+      .replace(/^-+|-+$/g, '') || 'petit-dakar-vridi';
   }
 
   function getInitials(name) {
-    const stop = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'd', 'l', 'et', 'au', 'aux']);
-    const parts = (name || 'R')
+    const stop = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'd', 'l', 'et', 'au', 'aux', 'vridi']);
+    const parts = (name || 'PD')
       .trim()
-      .split(/[\s']+/)
+      .split(/[\s'\-–]+/)
       .filter((p) => p && !stop.has(p.toLowerCase()));
-    const list = parts.length ? parts : (name || 'R').trim().split(/\s+/).filter(Boolean);
+    const list = parts.length ? parts : (name || 'PD').trim().split(/[\s\-]+/).filter(Boolean);
     return list.slice(0, 2).map((p) => p[0].toUpperCase()).join('');
   }
 
@@ -104,7 +105,6 @@
     $('admin-brand-name').textContent = `${state.restaurant.nom} · /admin`;
   }
 
-  /* ---- Onglet Commandes ---- */
   function renderStatusChips(orders) {
     const counts = {
       all: orders.length,
@@ -222,7 +222,6 @@
     });
   }
 
-  /* ---- Onglet Disponibilité plats ---- */
   function renderMenuManager() {
     const plats = getPlats();
     $('admin-menu-list').innerHTML = plats
@@ -233,7 +232,11 @@
             <img src="${escapeHtml(p.photo_url)}" alt="${escapeHtml(p.nom)}" class="dish-admin-thumb" />
             <div style="min-width:0;">
               <div style="font-weight:700;font-size:14px;">${escapeHtml(p.nom)}</div>
-              <div class="tabular" style="font-size:12.5px;color:var(--ink-muted);">${formatFCFA(p.prix_fcfa)}</div>
+              <div class="tabular" style="font-size:12.5px;color:var(--ink-muted);">${
+                p.variantes
+                  ? p.variantes.map((v) => `${v.label} : ${formatFCFA(v.prix_fcfa)}`).join(' · ')
+                  : formatFCFA(p.prix_fcfa)
+              }</div>
             </div>
           </div>
           <label class="toggle">
@@ -254,7 +257,6 @@
     });
   }
 
-  /* ---- Onglet QR Codes imprimables (Table 1 à Table 20) ---- */
   function renderQrCodes() {
     if (!window.QR) return;
     const slug = slugify(state.restaurant.nom);
@@ -266,6 +268,23 @@
     const ecLevel = state.qr.ecHigh ? 'H' : 'M';
     const tables = Array.from({ length: to - from + 1 }, (_, i) => from + i);
     const totalPages = Math.ceil(tables.length / perPage);
+
+    // Alerte importante si l'URL encodée pointe vers localhost (ne marchera pas sur un téléphone)
+    const alertEl = $('qr-domain-alert');
+    if (alertEl) {
+      const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base);
+      if (isLocal) {
+        alertEl.classList.remove('hidden');
+        alertEl.innerHTML =
+          '<strong>Attention :</strong> l’URL actuelle est locale (<code>localhost</code>). Avant d’imprimer vos cartes pour les téléphones clients, saisissez votre URL publique Vercel (ex : <code>https://menu-qr-app.vercel.app</code>) dans le champ ci-dessous.';
+      } else {
+        alertEl.classList.remove('hidden');
+        alertEl.classList.add('is-ok');
+        alertEl.innerHTML =
+          `<strong>QR Codes actifs :</strong> chaque scan ouvre directement <code>${escapeHtml(base)}/m/${escapeHtml(slug)}?table=N</code> et envoie les commandes vers WhatsApp <strong>${escapeHtml(state.restaurant.whatsapp)}</strong>.`;
+      }
+      if (isLocal) alertEl.classList.remove('is-ok');
+    }
 
     $('qr-summary').textContent = `${tables.length} ${tables.length > 1 ? 'tables' : 'table'} · ${totalPages} ${totalPages > 1 ? 'pages A4' : 'page A4'} · Correction ${ecLevel}`;
 
@@ -289,6 +308,7 @@
 
       for (const tableNum of chunk) {
         const menuUrl = `${base}/m/${slug}?table=${tableNum}`;
+        const localTestUrl = `/m/${slug}?table=${tableNum}`;
         let svgMarkup = '';
         let versionTag = '';
         try {
@@ -311,17 +331,18 @@
         card.style.borderColor = state.restaurant.couleur;
         card.innerHTML = `
           <div class="qr-card-head">
-            <div class="qr-card-monogram" style="background:${state.restaurant.couleur}">${escapeHtml(initials)}</div>
+            <div class="qr-card-monogram" style="background:#141210;color:${state.restaurant.couleur}">${escapeHtml(initials)}</div>
             <h3 class="qr-card-name">${escapeHtml(state.restaurant.nom)}</h3>
           </div>
           <div class="qr-svg-box">${svgMarkup}</div>
           <div>
-            <div class="qr-table-pill" style="background:${state.restaurant.couleur}">Table ${tableNum}</div>
+            <div class="qr-table-pill" style="background:#141210;color:${state.restaurant.couleur}">Table ${tableNum}</div>
             <p class="qr-card-hint">Scannez pour voir le menu &amp; commander</p>
             ${state.qr.showUrl ? `<p class="qr-card-url">${escapeHtml(menuUrl)}</p>` : ''}
           </div>
           <div class="qr-card-actions print-hidden">
-            <button type="button" class="qr-card-btn" data-qr-dl="${tableNum}">Télécharger SVG</button>
+            <a href="${escapeHtml(localTestUrl)}" target="_blank" rel="noopener" class="qr-card-btn">Tester</a>
+            <button type="button" class="qr-card-btn" data-qr-dl="${tableNum}">SVG</button>
             <button type="button" class="qr-card-btn" data-qr-copy="${tableNum}">Copier lien</button>
             <span class="qr-version-tag tabular">${versionTag}</span>
           </div>
@@ -362,8 +383,10 @@
     const r = state.restaurant;
     $('set-nom').value = r.nom || '';
     $('set-sous-titre').value = r.sousTitre || '';
-    $('set-whatsapp').value = r.whatsapp || '';
-    $('set-couleur').value = r.couleur || '#C2591A';
+    if ($('set-horaires')) $('set-horaires').value = r.horaires || '';
+    $('set-whatsapp').value = r.whatsapp || '+2250172134141';
+    if ($('set-telephone')) $('set-telephone').value = r.telephone || '07 00 99 18 38';
+    $('set-couleur').value = r.couleur || '#C48A18';
     $('set-nb-tables').value = r.nb_tables || 20;
   }
 
@@ -401,7 +424,6 @@
       renderOrders();
     });
 
-    // Contrôles QR Codes
     $('qr-base-url').addEventListener('input', (e) => {
       state.qr.baseUrl = e.target.value;
       renderQrCodes();
@@ -437,7 +459,9 @@
       state.restaurant = saveRestaurant({
         nom: $('set-nom').value.trim(),
         sousTitre: $('set-sous-titre').value.trim(),
+        horaires: $('set-horaires') ? $('set-horaires').value.trim() : state.restaurant.horaires,
         whatsapp: $('set-whatsapp').value.trim(),
+        telephone: $('set-telephone') ? $('set-telephone').value.trim() : state.restaurant.telephone,
         couleur: $('set-couleur').value,
         nb_tables: Math.max(1, Math.min(200, Number($('set-nb-tables').value) || 20)),
       });
@@ -467,7 +491,6 @@
     });
   }
 
-  // Init
   seedDemoOrderIfEmpty();
   state.lastKnownCount = getOrders().length;
   renderBrand();

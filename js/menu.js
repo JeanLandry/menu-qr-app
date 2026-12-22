@@ -1,5 +1,8 @@
 /* ============================================================================
-   Menu QR + WhatsApp — Logique client mobile-first
+   Petit Dakar - Vridi — Menu QR + WhatsApp (Logique client mobile-first)
+   - Détecte ?table=X, ?t=X ou /m/:slug/:table automatiquement
+   - Supporte les variantes (portions / tailles) et l'accompagnement offert
+   - Enregistre dans /admin et ouvre WhatsApp (+225 0172134141)
    ============================================================================ */
 
 (() => {
@@ -14,7 +17,7 @@
     subscribe,
   } = window.AppStore;
 
-  const CART_KEY_PREFIX = 'mqr_cart_table_';
+  const CART_KEY_PREFIX = 'mqr_pdv_cart_table_';
 
   const state = {
     restaurant: getRestaurant(),
@@ -22,8 +25,9 @@
     tableNum: 1,
     activeCategory: 'all',
     searchQuery: '',
-    cart: {}, // { [platId]: quantite }
-    noteClient: '',
+    selectedVariant: {}, // { [platId]: variantId }
+    selectedSide: {},    // { [platId]: 'Alloco' | ... }
+    cart: {},            // { [cartKey]: { platId, variantId, side, quantite } }
     lastOrder: null,
     lastWhatsAppUrl: '',
   };
@@ -37,12 +41,12 @@
   }
 
   function getInitials(name) {
-    const stop = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'd', 'l', 'et', 'au', 'aux']);
-    const parts = (name || 'R')
+    const stop = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'd', 'l', 'et', 'au', 'aux', 'vridi']);
+    const parts = (name || 'PD')
       .trim()
-      .split(/[\s']+/)
+      .split(/[\s'\-–]+/)
       .filter((p) => p && !stop.has(p.toLowerCase()));
-    const list = parts.length ? parts : (name || 'R').trim().split(/\s+/).filter(Boolean);
+    const list = parts.length ? parts : (name || 'PD').trim().split(/[\s\-]+/).filter(Boolean);
     return list.slice(0, 2).map((p) => p[0].toUpperCase()).join('');
   }
 
@@ -55,11 +59,16 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
   }
 
-  // 1. Lire ?table=X dans l'URL
+  // 1. Lire le numéro de table depuis ?table=X, ?t=X ou /m/:slug/:table
   function parseTableFromUrl() {
     const params = new URLSearchParams(window.location.search);
-    const raw = Number(params.get('table'));
     const maxTables = Number(state.restaurant.nb_tables) || 20;
+
+    let raw = Number(params.get('table') || params.get('t'));
+    if (!raw) {
+      const m = window.location.pathname.match(/\/m\/[^/]+\/(\d+)\/?$/);
+      if (m) raw = Number(m[1]);
+    }
     if (Number.isInteger(raw) && raw >= 1 && raw <= maxTables) {
       return raw;
     }
@@ -101,19 +110,52 @@
     }
   }
 
-  function getCartItems() {
-    const byId = Object.fromEntries(state.plats.map((p) => [p.id, p]));
-    const items = [];
-    for (const [id, qty] of Object.entries(state.cart)) {
-      const plat = byId[id];
-      if (!plat || !plat.disponible || qty <= 0) continue;
-      items.push({ ...plat, quantite: qty });
+  function getActiveVariant(dish) {
+    if (!dish.variantes || dish.variantes.length === 0) return null;
+    const chosenId = state.selectedVariant[dish.id];
+    return dish.variantes.find((v) => v.id === chosenId) || dish.variantes[0];
+  }
+
+  function getActiveSide(dish) {
+    if (!dish.accompagnementOffert) return '';
+    const sides = window.APP_CONFIG.accompagnementsOfferts || [];
+    return state.selectedSide[dish.id] || sides[0] || '';
+  }
+
+  function buildCartKey(platId, variantId, side) {
+    return `${platId}::${variantId || 'std'}::${side || ''}`;
+  }
+
+  function resolveCartEntry(entry) {
+    const dish = state.plats.find((p) => p.id === entry.platId);
+    if (!dish || !dish.disponible || entry.quantite <= 0) return null;
+
+    let variant = null;
+    let prix = dish.prix_fcfa;
+    if (dish.variantes && dish.variantes.length > 0) {
+      variant = dish.variantes.find((v) => v.id === entry.variantId) || dish.variantes[0];
+      prix = variant.prix_fcfa;
     }
-    return items;
+
+    const details = [];
+    if (variant) details.push(variant.label);
+    if (entry.side) details.push(entry.side);
+    const displayName = details.length ? `${dish.nom} (${details.join(' · ')})` : dish.nom;
+
+    return {
+      key: buildCartKey(dish.id, variant ? variant.id : null, entry.side || ''),
+      plat_id: dish.id,
+      nom: dish.nom,
+      displayName,
+      prix_fcfa: prix,
+      quantite: entry.quantite,
+    };
   }
 
   function getCartTotals() {
-    const items = getCartItems();
+    const items = Object.values(state.cart)
+      .map(resolveCartEntry)
+      .filter(Boolean);
     return {
       items,
       count: items.reduce((s, i) => s + i.quantite, 0),
@@ -121,23 +163,46 @@
     };
   }
 
-  function changeQty(platId, delta) {
-    const plat = state.plats.find((p) => p.id === platId);
-    if (!plat || !plat.disponible) return;
-    const next = Math.max(0, (state.cart[platId] || 0) + delta);
-    if (next === 0) {
-      delete state.cart[platId];
-    } else {
-      state.cart[platId] = Math.min(50, next);
+  function addDish(platId) {
+    const dish = state.plats.find((p) => p.id === platId);
+    if (!dish || !dish.disponible) return;
+    const variant = getActiveVariant(dish);
+    const side = getActiveSide(dish);
+    const key = buildCartKey(dish.id, variant ? variant.id : null, side);
+    changeCartKeyQty(key, 1, {
+      platId: dish.id,
+      variantId: variant ? variant.id : null,
+      side,
+      toastName: variant ? `${dish.nom} (${variant.label})` : dish.nom,
+    });
+  }
+
+  function changeCartKeyQty(key, delta, meta = null) {
+    const existing = state.cart[key];
+    const currentQty = existing ? existing.quantite : 0;
+    const nextQty = Math.max(0, Math.min(50, currentQty + delta));
+
+    if (nextQty === 0) {
+      delete state.cart[key];
+    } else if (existing) {
+      existing.quantite = nextQty;
+    } else if (meta) {
+      state.cart[key] = {
+        platId: meta.platId,
+        variantId: meta.variantId || null,
+        side: meta.side || '',
+        quantite: nextQty,
+      };
     }
+
     saveCart();
     renderMenu();
     renderCartBar();
     if ($('cart-modal').classList.contains('open')) {
       renderCartModal();
     }
-    if (delta > 0 && next === 1) {
-      showToast(`${plat.nom} ajouté`);
+    if (delta > 0 && currentQty === 0 && meta && meta.toastName) {
+      showToast(`${meta.toastName} ajouté`);
     }
   }
 
@@ -146,8 +211,25 @@
     document.title = `${state.restaurant.nom} — Table ${state.tableNum}`;
     $('brand-mark').textContent = getInitials(state.restaurant.nom);
     $('brand-name').textContent = state.restaurant.nom;
-    $('brand-sub').textContent = state.restaurant.sousTitre || 'Commandez depuis votre table';
+    $('brand-sub').textContent = state.restaurant.sousTitre || "Saveurs d'ici et d'ailleurs";
     $('table-badge-label').textContent = `Table ${state.tableNum}`;
+
+    const infoHoraires = $('info-horaires');
+    if (infoHoraires) infoHoraires.textContent = state.restaurant.horaires || 'Petit-déj 7h–10h · Déj & Dîner dès 11h';
+
+    const infoTel = $('info-tel');
+    if (infoTel) {
+      const tel = state.restaurant.telephone || '07 00 99 18 38';
+      infoTel.textContent = tel;
+      infoTel.href = `tel:+225${tel.replace(/[^\d]/g, '')}`;
+    }
+
+    const footerTel = $('footer-tel');
+    if (footerTel) {
+      const tel = state.restaurant.telephone || '07 00 99 18 38';
+      footerTel.textContent = tel;
+      footerTel.href = `tel:+225${tel.replace(/[^\d]/g, '')}`;
+    }
   }
 
   function renderCategories() {
@@ -175,6 +257,7 @@
   function renderMenu() {
     const container = $('menu-content');
     const query = state.searchQuery.trim().toLowerCase();
+    const sidesList = window.APP_CONFIG.accompagnementsOfferts || [];
 
     const filteredCategories = window.APP_CONFIG.categories.filter(
       (c) => state.activeCategory === 'all' || c.id === state.activeCategory
@@ -187,22 +270,53 @@
           if (!query) return true;
           return (
             p.nom.toLowerCase().includes(query) ||
-            (p.description || '').toLowerCase().includes(query)
+            (p.description || '').toLowerCase().includes(query) ||
+            cat.nom.toLowerCase().includes(query)
           );
         });
         if (dishes.length === 0) return '';
 
         const cardsHtml = dishes
           .map((dish) => {
-            const qty = dish.disponible ? state.cart[dish.id] || 0 : 0;
+            const activeVar = getActiveVariant(dish);
+            const activeSide = getActiveSide(dish);
+            const displayPrice = activeVar ? activeVar.prix_fcfa : dish.prix_fcfa;
+            const currentKey = buildCartKey(dish.id, activeVar ? activeVar.id : null, activeSide);
+            const qty = dish.disponible && state.cart[currentKey] ? state.cart[currentKey].quantite : 0;
+
+            const variantsHtml = dish.variantes
+              ? `<div class="variant-row" role="group" aria-label="Format pour ${escapeHtml(dish.nom)}">
+                  ${dish.variantes
+                    .map(
+                      (v) =>
+                        `<button type="button" class="variant-pill tabular ${activeVar && v.id === activeVar.id ? 'active' : ''}" data-var-plat="${dish.id}" data-var-id="${v.id}">${escapeHtml(v.label)} · ${formatFCFA(v.prix_fcfa).replace(' FCFA', '')}</button>`
+                    )
+                    .join('')}
+                </div>`
+              : '';
+
+            const sideHtml = dish.accompagnementOffert && dish.disponible
+              ? `<label class="side-row">
+                  <span>Accomp. offert :</span>
+                  <select class="side-select" data-side-plat="${dish.id}">
+                    ${sidesList
+                      .map(
+                        (s) =>
+                          `<option value="${escapeHtml(s)}" ${s === activeSide ? 'selected' : ''}>${escapeHtml(s)}</option>`
+                      )
+                      .join('')}
+                  </select>
+                </label>`
+              : '';
+
             const actionHtml = !dish.disponible
               ? `<button type="button" class="btn-add" disabled>Épuisé</button>`
               : qty === 0
               ? `<button type="button" class="btn-add" data-add="${dish.id}">+ Ajouter</button>`
               : `<div class="stepper" role="group" aria-label="Quantité pour ${escapeHtml(dish.nom)}">
-                   <button type="button" data-dec="${dish.id}" aria-label="Retirer">−</button>
+                   <button type="button" data-dec-key="${escapeHtml(currentKey)}" aria-label="Retirer">−</button>
                    <span class="tabular">${qty}</span>
-                   <button type="button" data-inc="${dish.id}" aria-label="Ajouter">+</button>
+                   <button type="button" data-inc-key="${escapeHtml(currentKey)}" aria-label="Ajouter">+</button>
                  </div>`;
 
             return `
@@ -216,9 +330,11 @@
                   <div>
                     <h3 class="dish-name">${escapeHtml(dish.nom)}</h3>
                     <p class="dish-desc">${escapeHtml(dish.description || '')}</p>
+                    ${variantsHtml}
+                    ${sideHtml}
                   </div>
                   <div class="dish-footer">
-                    <span class="dish-price tabular">${formatFCFA(dish.prix_fcfa)}</span>
+                    <span class="dish-price tabular">${formatFCFA(displayPrice)}</span>
                     ${actionHtml}
                   </div>
                 </div>
@@ -230,7 +346,10 @@
         return `
           <section aria-labelledby="heading-${cat.id}">
             <div class="section-heading">
-              <h2 id="heading-${cat.id}" class="section-title">${escapeHtml(cat.nom)}</h2>
+              <div>
+                <h2 id="heading-${cat.id}" class="section-title">${escapeHtml(cat.nom)}</h2>
+                ${cat.groupe ? `<p class="section-sub">${escapeHtml(cat.groupe)}</p>` : ''}
+              </div>
               <span class="section-count tabular">${dishes.length} ${dishes.length > 1 ? 'plats' : 'plat'}</span>
             </div>
             <div class="dish-grid">${cardsHtml}</div>
@@ -247,14 +366,26 @@
          <p style="margin:0;font-size:13px">Essayez un autre mot-clé ou changez de catégorie.</p>
        </div>`;
 
+    container.querySelectorAll('[data-var-plat]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        state.selectedVariant[btn.dataset.varPlat] = btn.dataset.varId;
+        renderMenu();
+      })
+    );
+    container.querySelectorAll('[data-side-plat]').forEach((sel) =>
+      sel.addEventListener('change', () => {
+        state.selectedSide[sel.dataset.sidePlat] = sel.value;
+        renderMenu();
+      })
+    );
     container.querySelectorAll('[data-add]').forEach((b) =>
-      b.addEventListener('click', () => changeQty(b.dataset.add, 1))
+      b.addEventListener('click', () => addDish(b.dataset.add))
     );
-    container.querySelectorAll('[data-inc]').forEach((b) =>
-      b.addEventListener('click', () => changeQty(b.dataset.inc, 1))
+    container.querySelectorAll('[data-inc-key]').forEach((b) =>
+      b.addEventListener('click', () => changeCartKeyQty(b.dataset.incKey, 1))
     );
-    container.querySelectorAll('[data-dec]').forEach((b) =>
-      b.addEventListener('click', () => changeQty(b.dataset.dec, -1))
+    container.querySelectorAll('[data-dec-key]').forEach((b) =>
+      b.addEventListener('click', () => changeCartKeyQty(b.dataset.decKey, -1))
     );
   }
 
@@ -301,13 +432,13 @@
         (item) => `
         <div class="cart-item-row">
           <div class="cart-item-info">
-            <p class="cart-item-name">${escapeHtml(item.nom)}</p>
+            <p class="cart-item-name">${escapeHtml(item.displayName)}</p>
             <p class="cart-item-price tabular">${formatFCFA(item.prix_fcfa)} × ${item.quantite} = <strong>${formatFCFA(item.prix_fcfa * item.quantite)}</strong></p>
           </div>
           <div class="stepper">
-            <button type="button" data-modal-dec="${item.id}" aria-label="Retirer">−</button>
+            <button type="button" data-modal-dec="${escapeHtml(item.key)}" aria-label="Retirer">−</button>
             <span class="tabular">${item.quantite}</span>
-            <button type="button" data-modal-inc="${item.id}" aria-label="Ajouter">+</button>
+            <button type="button" data-modal-inc="${escapeHtml(item.key)}" aria-label="Ajouter">+</button>
           </div>
         </div>
       `
@@ -315,10 +446,10 @@
       .join('');
 
     $('cart-modal-items').querySelectorAll('[data-modal-inc]').forEach((b) =>
-      b.addEventListener('click', () => changeQty(b.dataset.modalInc, 1))
+      b.addEventListener('click', () => changeCartKeyQty(b.dataset.modalInc, 1))
     );
     $('cart-modal-items').querySelectorAll('[data-modal-dec]').forEach((b) =>
-      b.addEventListener('click', () => changeQty(b.dataset.modalDec, -1))
+      b.addEventListener('click', () => changeCartKeyQty(b.dataset.modalDec, -1))
     );
   }
 
@@ -361,7 +492,6 @@
       state.lastOrder = order;
       state.lastWhatsAppUrl = waUrl;
 
-      // Vider le panier
       state.cart = {};
       saveCart();
       $('order-note').value = '';
@@ -369,13 +499,11 @@
       renderCartBar();
       closeModal('cart-modal');
 
-      // Afficher la confirmation + lien WhatsApp
       $('confirm-order-num').textContent = `Commande #${order.numero_commande} · Table ${order.table_num}`;
       $('confirm-order-total').textContent = formatFCFA(order.total_fcfa);
       $('confirm-wa-link').href = waUrl;
       openModal('confirm-modal');
 
-      // Ouvrir WhatsApp automatiquement (dans un nouvel onglet)
       window.open(waUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
       showToast(err.message || 'Impossible d’enregistrer la commande');
@@ -385,7 +513,6 @@
     }
   }
 
-  // Événements UI
   function bindEvents() {
     $('btn-table-badge').addEventListener('click', () => {
       renderTablePicker();
@@ -409,7 +536,6 @@
 
     $('btn-confirm-order').addEventListener('click', submitOrder);
 
-    // Fermer modales
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
     });
@@ -425,7 +551,6 @@
       }
     });
 
-    // Synchronisation temps réel depuis /admin (disponibilité plat, couleur, WhatsApp)
     subscribe(() => {
       state.restaurant = getRestaurant();
       state.plats = getPlats();
@@ -435,7 +560,6 @@
     });
   }
 
-  // Initialisation
   seedDemoOrderIfEmpty();
   state.tableNum = parseTableFromUrl();
   loadCart();

@@ -27,7 +27,7 @@ CREATE TABLE public.restaurants (
   slug        TEXT NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'),
   whatsapp    TEXT NOT NULL CHECK (whatsapp ~ '^\+?[1-9][0-9]{7,14}$'),
   logo        TEXT,
-  couleur     TEXT NOT NULL DEFAULT '#C2591A' CHECK (couleur ~ '^#[0-9A-Fa-f]{6}$'),
+  couleur     TEXT NOT NULL DEFAULT '#C48A18' CHECK (couleur ~ '^#[0-9A-Fa-f]{6}$'),
   nb_tables   INTEGER NOT NULL DEFAULT 20 CHECK (nb_tables BETWEEN 1 AND 200),
   adresse     TEXT,
   actif       BOOLEAN NOT NULL DEFAULT true,

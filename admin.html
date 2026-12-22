@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tableau de bord /admin — Maquis de la Lagune</title>
+  <title>Tableau de bord /admin — Petit Dakar - Vridi</title>
   <meta name="description" content="Suivi en temps réel des commandes clients par numéro de table, gestion des plats, QR Codes imprimables et paramètres WhatsApp." />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23C2591A'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='28' font-weight='700' fill='%23fff'%3EML%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23141210'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='26' font-weight='700' fill='%23D49A1A'%3EPD%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -16,10 +16,10 @@
     <header class="admin-header print-hidden">
       <div class="admin-header-inner">
         <div class="brand">
-          <div id="admin-brand-mark" class="brand-mark" aria-hidden="true">ML</div>
+          <div id="admin-brand-mark" class="brand-mark" aria-hidden="true">PD</div>
           <div class="brand-text">
             <h1 class="brand-name">Tableau de bord</h1>
-            <p id="admin-brand-name" class="brand-sub">Maquis de la Lagune · /admin</p>
+            <p id="admin-brand-name" class="brand-sub">Petit Dakar - Vridi · /admin</p>
           </div>
         </div>
 
@@ -91,7 +91,7 @@
           <div>
             <h2 class="section-title" style="font-size:18px;">QR Codes imprimables par table</h2>
             <p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">
-              Générez des chevalets vectoriels aux couleurs du restaurant, prêts pour une impression A4.
+              Chaque QR Code ouvre directement le menu <strong>Petit Dakar - Vridi</strong> avec le bon numéro de table détecté automatiquement.
             </p>
           </div>
           <button id="btn-qr-print" type="button" class="btn-status primary" style="flex:0 0 auto;padding:11px 18px;">
@@ -99,10 +99,12 @@
           </button>
         </div>
 
+        <div id="qr-domain-alert" class="qr-warn-banner hidden"></div>
+
         <div class="qr-controls-grid">
           <label class="field-label">
-            URL de base du menu
-            <input id="qr-base-url" type="url" class="field-input" placeholder="https://mon-resto.vercel.app" />
+            URL publique de l’application (Vercel)
+            <input id="qr-base-url" type="url" class="field-input" placeholder="https://menu-qr-app.vercel.app" />
           </label>
           <label class="field-label">
             De la table
@@ -153,13 +155,23 @@
             <input id="set-nom" type="text" class="field-input" required />
           </label>
           <label class="field-label">
-            Sous-titre / adresse courte
+            Slogan / adresse courte
             <input id="set-sous-titre" type="text" class="field-input" />
           </label>
           <label class="field-label">
-            Numéro WhatsApp (format international)
-            <input id="set-whatsapp" type="tel" class="field-input" placeholder="+2250700000000" required />
+            Horaires affichés
+            <input id="set-horaires" type="text" class="field-input" placeholder="Petit-déj 7h–10h · Déj & Dîner dès 11h" />
           </label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <label class="field-label">
+              Numéro WhatsApp (commandes)
+              <input id="set-whatsapp" type="tel" class="field-input" placeholder="+2250172134141" required />
+            </label>
+            <label class="field-label">
+              Téléphone affiché (affiche)
+              <input id="set-telephone" type="tel" class="field-input" placeholder="07 00 99 18 38" />
+            </label>
+          </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
             <label class="field-label">
               Couleur de marque
