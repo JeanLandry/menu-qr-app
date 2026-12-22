@@ -359,23 +359,23 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'formule-gourmand', 'Le gou
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-formules'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sandwich-oeufs', 'Sandwich aux œufs', '2 œufs, tomate, oignon et pain.', 1000, NULL, false, '/assets/images/petit-dejeuner.jpg', NULL, true, 3
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sandwich-oeufs', 'Sandwich aux œufs', '2 œufs, tomate, oignon et pain.', 1000, NULL, false, '/assets/images/sandwich-oeufs.jpg', NULL, true, 3
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-sandwichs'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sandwich-boeuf', 'Sandwich au bœuf', 'Bœuf sauté, oignon et tomate.', 2000, NULL, false, '/assets/images/brochettes.jpg', NULL, true, 4
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sandwich-boeuf', 'Sandwich au bœuf', 'Bœuf sauté, oignon et tomate.', 2000, NULL, false, '/assets/images/sandwich-boeuf.jpg', NULL, true, 4
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-sandwichs'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sandwich-jambon-fromage', 'Sandwich jambon-fromage', 'Jambon de bœuf, fromage ou beurre.', 2000, NULL, false, '/assets/images/petit-dejeuner.jpg', NULL, true, 5
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sandwich-jambon-fromage', 'Sandwich jambon-fromage', 'Jambon de bœuf, fromage ou beurre.', 2000, NULL, false, '/assets/images/sandwich-jambon.jpg', NULL, true, 5
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-sandwichs'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'oeufs-au-plat', 'Œufs au plat', '2 œufs et pain.', 1000, NULL, false, '/assets/images/petit-dejeuner.jpg', NULL, true, 6
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'oeufs-au-plat', 'Œufs au plat', '2 œufs et pain.', 1000, NULL, false, '/assets/images/oeufs-plat.jpg', NULL, true, 6
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-matin'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'omelette-jambon-fromage', 'Omelette jambon-fromage', '2 œufs, jambon de bœuf, fromage et pain.', 2000, NULL, false, '/assets/images/petit-dejeuner.jpg', NULL, true, 7
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'omelette-jambon-fromage', 'Omelette jambon-fromage', '2 œufs, jambon de bœuf, fromage et pain.', 2000, NULL, false, '/assets/images/omelette-fromage.jpg', NULL, true, 7
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-matin'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
@@ -383,11 +383,11 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'boeuf-saute-matin', 'Bœuf
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-matin'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'salade-ordinaire', 'Salade ordinaire (au thon)', 'Salade verte, thon, pommes de terre, tomates, œuf dur, vinaigrette citronnée.', 5000, NULL, false, '/assets/images/salade.jpg', NULL, true, 9
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'salade-ordinaire', 'Salade ordinaire (au thon)', 'Salade verte, thon, pommes de terre, tomates, œuf dur, vinaigrette citronnée.', 5000, NULL, false, '/assets/images/salade-thon.jpg', NULL, true, 9
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-salades'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'crudites-oeufs', 'Crudités aux œufs', 'Carotte, concombre, tomate, œuf dur, maïs.', 3000, NULL, false, '/assets/images/salade.jpg', NULL, true, 10
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'crudites-oeufs', 'Crudités aux œufs', 'Carotte, concombre, tomate, œuf dur, maïs.', 3000, NULL, false, '/assets/images/crudites-oeufs.jpg', NULL, true, 10
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-salades'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
@@ -399,39 +399,39 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'tchep-poulet', 'Tchep au p
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-senegalais'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'tchep-poisson', 'Tchep au poisson', 'Riz cuisiné et légumes ; portion classique ou généreuse.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/tchep.jpg', 'Spécialité', true, 13
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'tchep-poisson', 'Tchep au poisson', 'Riz cuisiné et légumes ; portion classique ou généreuse.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/tchep-poisson.jpg', 'Spécialité', true, 13
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-senegalais'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'tchep-mouton', 'Tchep au mouton', 'Riz cuisiné et légumes ; portion classique ou généreuse.', 6000, '[{"id":"classique","label":"Classique","prix_fcfa":6000},{"id":"genereuse","label":"Généreuse","prix_fcfa":8000}]'::jsonb, false, '/assets/images/tchep.jpg', NULL, true, 14
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'tchep-mouton', 'Tchep au mouton', 'Riz cuisiné et légumes ; portion classique ou généreuse.', 6000, '[{"id":"classique","label":"Classique","prix_fcfa":6000},{"id":"genereuse","label":"Généreuse","prix_fcfa":8000}]'::jsonb, false, '/assets/images/tchep-boukhonk.jpg', NULL, true, 14
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-senegalais'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'tchep-boeuf', 'Tchep au bœuf', 'Riz cuisiné et légumes ; portion classique ou généreuse.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/tchep.jpg', NULL, true, 15
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'tchep-boeuf', 'Tchep au bœuf', 'Riz cuisiné et légumes ; portion classique ou généreuse.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/tchep-rouge2.jpg', NULL, true, 15
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-senegalais'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'tchep-gesiers', 'Tchep aux gésiers', 'Riz cuisiné et légumes ; portion classique ou généreuse.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/tchep.jpg', NULL, true, 16
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'tchep-gesiers', 'Tchep aux gésiers', 'Riz cuisiné et légumes ; portion classique ou généreuse.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/tchep-senegal.jpg', NULL, true, 16
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-senegalais'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'yassa-poulet', 'Yassa au poulet', 'Poulet, sauce aux oignons et citron, riz blanc.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/poulet.jpg', NULL, true, 17
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'yassa-poulet', 'Yassa au poulet', 'Poulet, sauce aux oignons et citron, riz blanc.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/yassa-poulet.jpg', NULL, true, 17
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-senegalais'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'yassa-poisson', 'Yassa au poisson', 'Poisson, sauce aux oignons et citron, riz blanc.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/attieke.jpg', NULL, true, 18
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'yassa-poisson', 'Yassa au poisson', 'Poisson, sauce aux oignons et citron, riz blanc.', 3500, '[{"id":"classique","label":"Classique","prix_fcfa":3500},{"id":"genereuse","label":"Généreuse","prix_fcfa":6000}]'::jsonb, false, '/assets/images/yassa-poisson.jpg', NULL, true, 18
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-senegalais'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'yassa-mouton', 'Yassa au mouton', 'Mouton, sauce aux oignons et citron, riz blanc.', 6000, '[{"id":"classique","label":"Classique","prix_fcfa":6000},{"id":"genereuse","label":"Généreuse","prix_fcfa":8000}]'::jsonb, false, '/assets/images/kedjenou.jpg', NULL, true, 19
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'yassa-mouton', 'Yassa au mouton', 'Mouton, sauce aux oignons et citron, riz blanc.', 6000, '[{"id":"classique","label":"Classique","prix_fcfa":6000},{"id":"genereuse","label":"Généreuse","prix_fcfa":8000}]'::jsonb, false, '/assets/images/yassa-mouton.jpg', NULL, true, 19
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-senegalais'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'carpe-braisee', 'Carpe braisée', 'Petite (env. 400 g), moyenne ou grande (env. 800 g).', 3500, '[{"id":"petite","label":"Petite 400 g","prix_fcfa":3500},{"id":"moyenne","label":"Moyenne","prix_fcfa":6000},{"id":"grande","label":"Grande 800 g","prix_fcfa":15000}]'::jsonb, true, '/assets/images/attieke.jpg', 'Best-seller', true, 20
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'carpe-braisee', 'Carpe braisée', 'Petite (env. 400 g), moyenne ou grande (env. 800 g).', 3500, '[{"id":"petite","label":"Petite 400 g","prix_fcfa":3500},{"id":"moyenne","label":"Moyenne","prix_fcfa":6000},{"id":"grande","label":"Grande 800 g","prix_fcfa":15000}]'::jsonb, true, '/assets/images/poisson-braise.jpg', 'Best-seller', true, 20
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-grillades'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sole-braisee', 'Sole braisée', 'Petite (env. 400 g) ou grande (env. 800 g).', 8000, '[{"id":"petite","label":"Petite 400 g","prix_fcfa":8000},{"id":"grande","label":"Grande 800 g","prix_fcfa":15000}]'::jsonb, true, '/assets/images/attieke.jpg', NULL, true, 21
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sole-braisee', 'Sole braisée', 'Petite (env. 400 g) ou grande (env. 800 g).', 8000, '[{"id":"petite","label":"Petite 400 g","prix_fcfa":8000},{"id":"grande","label":"Grande 800 g","prix_fcfa":15000}]'::jsonb, true, '/assets/images/sole-braisee.jpg', NULL, true, 21
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-grillades'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
@@ -439,11 +439,11 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'poulet-braise', 'Poulet br
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-grillades'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'poisson-grille', 'Poisson grillé', 'Pièce de 500 g grillée à la demande.', 3500, '[{"id":"500g","label":"Pièce 500 g","prix_fcfa":3500},{"id":"grand","label":"Grand format","prix_fcfa":6000}]'::jsonb, true, '/assets/images/attieke.jpg', NULL, true, 23
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'poisson-grille', 'Poisson grillé', 'Pièce de 500 g grillée à la demande.', 3500, '[{"id":"500g","label":"Pièce 500 g","prix_fcfa":3500},{"id":"grand","label":"Grand format","prix_fcfa":6000}]'::jsonb, true, '/assets/images/poisson-grille.jpg', NULL, true, 23
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-grillades'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'poulet-grille', 'Poulet grillé', 'Pièce de 500 g marinée et grillée.', 3500, '[{"id":"500g","label":"Pièce 500 g","prix_fcfa":3500},{"id":"entier","label":"Entier","prix_fcfa":6000}]'::jsonb, true, '/assets/images/poulet.jpg', NULL, true, 24
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'poulet-grille', 'Poulet grillé', 'Pièce de 500 g marinée et grillée.', 3500, '[{"id":"500g","label":"Pièce 500 g","prix_fcfa":3500},{"id":"entier","label":"Entier","prix_fcfa":6000}]'::jsonb, true, '/assets/images/poulet-grille.jpg', NULL, true, 24
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-grillades'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
@@ -451,19 +451,19 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'brochettes-boeuf', 'Broche
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'brochettes-poulet', 'Brochettes de poulet', '3 brochettes grillées à la demande.', 6000, NULL, true, '/assets/images/brochettes.jpg', NULL, true, 26
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'brochettes-poulet', 'Brochettes de poulet', '3 brochettes grillées à la demande.', 6000, NULL, true, '/assets/images/brochettes-poulet.jpg', NULL, true, 26
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'brochettes-gesiers', 'Brochettes de gésiers', '3 brochettes épicées et grillées.', 6000, NULL, true, '/assets/images/brochettes.jpg', NULL, true, 27
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'brochettes-gesiers', 'Brochettes de gésiers', '3 brochettes épicées et grillées.', 6000, NULL, true, '/assets/images/brochettes-bbq.jpg', NULL, true, 27
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'brochettes-poisson', 'Brochettes de poisson', '3 brochettes de poisson frais grillées.', 8000, NULL, true, '/assets/images/attieke.jpg', NULL, true, 28
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'brochettes-poisson', 'Brochettes de poisson', '3 brochettes de poisson frais grillées.', 8000, NULL, true, '/assets/images/brochettes-poisson.jpg', NULL, true, 28
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'brochettes-escargot', 'Brochettes d''escargot', '3 brochettes assaisonnées et grillées.', 7000, NULL, true, '/assets/images/brochettes.jpg', NULL, true, 29
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'brochettes-escargot', 'Brochettes d''escargot', '3 brochettes assaisonnées et grillées.', 7000, NULL, true, '/assets/images/brochettes-escargot.jpg', NULL, true, 29
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
@@ -471,23 +471,23 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'kedjenou-poulet', 'Kedjeno
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'queue-boeuf-saute', 'Queue de bœuf sauté', 'Préparée à la demande avec aromates.', 10000, NULL, false, '/assets/images/kedjenou.jpg', NULL, true, 31
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'queue-boeuf-saute', 'Queue de bœuf sauté', 'Préparée à la demande avec aromates.', 10000, NULL, false, '/assets/images/queue-boeuf.jpg', NULL, true, 31
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'queue-boeuf-braise', 'Queue de bœuf braisé', 'Braisée lentement au feu de charbon.', 10000, NULL, false, '/assets/images/kedjenou.jpg', NULL, true, 32
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'queue-boeuf-braise', 'Queue de bœuf braisé', 'Braisée lentement au feu de charbon.', 10000, NULL, false, '/assets/images/queue-boeuf-braise.jpg', NULL, true, 32
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'soupe-carpe', 'Soupe de carpe', 'Bouillon parfumé au poisson frais et épices.', 5000, '[{"id":"classique","label":"Classique","prix_fcfa":5000},{"id":"grande","label":"Grande","prix_fcfa":10000}]'::jsonb, false, '/assets/images/kedjenou.jpg', NULL, true, 33
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'soupe-carpe', 'Soupe de carpe', 'Bouillon parfumé au poisson frais et épices.', 5000, '[{"id":"classique","label":"Classique","prix_fcfa":5000},{"id":"grande","label":"Grande","prix_fcfa":10000}]'::jsonb, false, '/assets/images/soupe-carpe.jpg', NULL, true, 33
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sole-meuniere', 'Sole meunière', 'Riz inclus.', 10000, NULL, false, '/assets/images/attieke.jpg', NULL, true, 34
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'sole-meuniere', 'Sole meunière', 'Riz inclus.', 10000, NULL, false, '/assets/images/sole-meuniere.jpg', NULL, true, 34
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'steak', 'Steak', 'Pièce de bœuf grillée à la demande.', 6000, NULL, false, '/assets/images/brochettes.jpg', NULL, true, 35
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'steak', 'Steak', 'Pièce de bœuf grillée à la demande.', 6000, NULL, false, '/assets/images/steak.jpg', NULL, true, 35
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-demande'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
@@ -495,7 +495,7 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-attieke', 'Attiéké'
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-supplements'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-riz-blanc', 'Riz blanc', 'Portion supplémentaire.', 1000, NULL, false, '/assets/images/kedjenou.jpg', NULL, true, 37
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-riz-blanc', 'Riz blanc', 'Portion supplémentaire.', 1000, NULL, false, '/assets/images/riz-blanc.jpg', NULL, true, 37
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-supplements'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
@@ -507,23 +507,23 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-alloco', 'Alloco', 'B
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-supplements'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-frites', 'Frites (pomme de terre ou igname)', 'Croustillantes, servies chaudes.', 1500, '[{"id":"pdt","label":"Pomme de terre","prix_fcfa":1500},{"id":"igname","label":"Igname","prix_fcfa":1500}]'::jsonb, false, '/assets/images/alloco.jpg', NULL, true, 40
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-frites', 'Frites (pomme de terre ou igname)', 'Croustillantes, servies chaudes.', 1500, '[{"id":"pdt","label":"Pomme de terre","prix_fcfa":1500},{"id":"igname","label":"Igname","prix_fcfa":1500}]'::jsonb, false, '/assets/images/frites.jpg', NULL, true, 40
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-supplements'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-igname-bouillie', 'Igname bouillie', 'Portion nature.', 1500, NULL, false, '/assets/images/alloco.jpg', NULL, true, 41
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-igname-bouillie', 'Igname bouillie', 'Portion nature.', 1500, NULL, false, '/assets/images/igname-bouillie.jpg', NULL, true, 41
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-supplements'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-puree', 'Purée de pomme de terre', 'Purée maison onctueuse.', 2500, NULL, false, '/assets/images/alloco.jpg', NULL, true, 42
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-puree', 'Purée de pomme de terre', 'Purée maison onctueuse.', 2500, NULL, false, '/assets/images/puree.jpg', NULL, true, 42
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-supplements'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-legumes', 'Légumes', 'Accompagnement de légumes sautés.', 2000, NULL, false, '/assets/images/salade.jpg', NULL, true, 43
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'supp-legumes', 'Légumes', 'Accompagnement de légumes sautés.', 2000, NULL, false, '/assets/images/legumes-sautes.jpg', NULL, true, 43
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-supplements'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'jus-gingembre', 'Gingembre', 'Jus maison bien frais, 33 cl.', 1000, NULL, false, '/assets/images/bissap.jpg', 'Maison', true, 44
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'jus-gingembre', 'Gingembre', 'Jus maison bien frais, 33 cl.', 1000, NULL, false, '/assets/images/jus-gingembre.jpg', 'Maison', true, 44
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-jus-sodas'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
@@ -531,43 +531,43 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'jus-bissap', 'Bissap', 'In
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-jus-sodas'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'jus-citron', 'Citron', 'Jus de citron pressé maison, 33 cl.', 1000, NULL, false, '/assets/images/bissap.jpg', NULL, true, 46
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'jus-citron', 'Citron', 'Jus de citron pressé maison, 33 cl.', 1000, NULL, false, '/assets/images/jus-citron.jpg', NULL, true, 46
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-jus-sodas'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'eau-minerale', 'Eau minérale', 'Fraîche (50 cl ou 1,5 L).', 500, '[{"id":"50cl","label":"50 cl","prix_fcfa":500},{"id":"1.5l","label":"1,5 L","prix_fcfa":1000}]'::jsonb, false, '/assets/images/bissap.jpg', NULL, true, 47
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'eau-minerale', 'Eau minérale', 'Fraîche (50 cl ou 1,5 L).', 500, '[{"id":"50cl","label":"50 cl","prix_fcfa":500},{"id":"1.5l","label":"1,5 L","prix_fcfa":1000}]'::jsonb, false, '/assets/images/eau-minerale.jpg', NULL, true, 47
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-jus-sodas'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'soda-assortiment', 'Coca-Cola, Fanta, Sprite', 'Bouteille 33 cl bien fraîche.', 1000, '[{"id":"coca","label":"Coca-Cola","prix_fcfa":1000},{"id":"fanta","label":"Fanta","prix_fcfa":1000},{"id":"sprite","label":"Sprite","prix_fcfa":1000}]'::jsonb, false, '/assets/images/bissap.jpg', NULL, true, 48
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'soda-assortiment', 'Coca-Cola, Fanta, Sprite', 'Bouteille 33 cl bien fraîche.', 1000, '[{"id":"coca","label":"Coca-Cola","prix_fcfa":1000},{"id":"fanta","label":"Fanta","prix_fcfa":1000},{"id":"sprite","label":"Sprite","prix_fcfa":1000}]'::jsonb, false, '/assets/images/soda-coca.jpg', NULL, true, 48
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-jus-sodas'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'orangina', 'Orangina', 'Bouteille 33 cl.', 1000, NULL, false, '/assets/images/bissap.jpg', NULL, true, 49
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'orangina', 'Orangina', 'Bouteille 33 cl.', 1000, NULL, false, '/assets/images/orangina.jpg', NULL, true, 49
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-jus-sodas'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'cafe-espresso', 'Café espresso', 'Une tasse.', 1500, NULL, false, '/assets/images/petit-dejeuner.jpg', NULL, true, 50
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'cafe-espresso', 'Café espresso', 'Une tasse.', 1500, NULL, false, '/assets/images/cafe-espresso.jpg', NULL, true, 50
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-chaudes'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'cafe-au-lait', 'Café au lait', 'Une tasse.', 1500, NULL, false, '/assets/images/petit-dejeuner.jpg', NULL, true, 51
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'cafe-au-lait', 'Café au lait', 'Une tasse.', 1500, NULL, false, '/assets/images/cafe-lait.jpg', NULL, true, 51
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-chaudes'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'cafe-nescafe', 'Café nescafé', 'Une tasse.', 1500, NULL, false, '/assets/images/petit-dejeuner.jpg', NULL, true, 52
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'cafe-nescafe', 'Café nescafé', 'Une tasse.', 1500, NULL, false, '/assets/images/cafe-noir.jpg', NULL, true, 52
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-chaudes'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'the', 'Thé', 'Une tasse.', 1000, NULL, false, '/assets/images/petit-dejeuner.jpg', NULL, true, 53
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'the', 'Thé', 'Une tasse.', 1000, NULL, false, '/assets/images/the-chaud.jpg', NULL, true, 53
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-chaudes'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-bock', 'Bock', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/boissons-bar.jpg', NULL, true, 54
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-bock', 'Bock', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/biere-bock.jpg', NULL, true, 54
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-bieres-vins'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-ivoire', 'Ivoire', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/boissons-bar.jpg', NULL, true, 55
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-ivoire', 'Ivoire', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/biere-blonde.jpg', NULL, true, 55
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-bieres-vins'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
@@ -575,27 +575,27 @@ SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-castel', 'Castel', '
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-bieres-vins'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-doppel', 'Doppel', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/boissons-bar.jpg', NULL, true, 57
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-doppel', 'Doppel', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/biere-blonde.jpg', NULL, true, 57
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-bieres-vins'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-heineken', 'Heineken', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/boissons-bar.jpg', NULL, true, 58
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-heineken', 'Heineken', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/biere-heineken.jpg', NULL, true, 58
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-bieres-vins'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-guinness', 'Guinness', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/boissons-bar.jpg', NULL, true, 59
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'biere-guinness', 'Guinness', '33 cl bien fraîche.', 1500, NULL, false, '/assets/images/biere-guinness.jpg', NULL, true, 59
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-bieres-vins'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'nos-vins', 'Nos vins', 'Bouteille 33 cl / verre ou grande bouteille.', 2500, '[{"id":"verre-33cl","label":"33 cl / Verre","prix_fcfa":2500},{"id":"bouteille","label":"Bouteille","prix_fcfa":12000}]'::jsonb, false, '/assets/images/boissons-bar.jpg', NULL, true, 60
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'nos-vins', 'Nos vins', 'Bouteille 33 cl / verre ou grande bouteille.', 2500, '[{"id":"verre-33cl","label":"33 cl / Verre","prix_fcfa":2500},{"id":"bouteille","label":"Bouteille","prix_fcfa":12000}]'::jsonb, false, '/assets/images/vin-rouge.jpg', NULL, true, 60
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-bieres-vins'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'vin-blanc-maison', 'Vin blanc de la maison', 'Servi frais (33 cl / bouteille).', 2500, '[{"id":"verre-33cl","label":"33 cl / Verre","prix_fcfa":2500},{"id":"bouteille","label":"Bouteille","prix_fcfa":12000}]'::jsonb, false, '/assets/images/boissons-bar.jpg', NULL, true, 61
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'vin-blanc-maison', 'Vin blanc de la maison', 'Servi frais (33 cl / bouteille).', 2500, '[{"id":"verre-33cl","label":"33 cl / Verre","prix_fcfa":2500},{"id":"bouteille","label":"Bouteille","prix_fcfa":12000}]'::jsonb, false, '/assets/images/vin-blanc.jpg', NULL, true, 61
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-bieres-vins'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 INSERT INTO public.plats (restaurant_id, categorie_id, slug_key, nom, description, prix_fcfa, variantes, accompagnement_offert, photo_url, badge, disponible, ordre)
-SELECT '11111111-1111-4111-8111-111111111111', c.id, 'vin-rose-maison', 'Vin rosé de la maison', 'Servi frais (33 cl / bouteille).', 2500, '[{"id":"verre-33cl","label":"33 cl / Verre","prix_fcfa":2500},{"id":"bouteille","label":"Bouteille","prix_fcfa":12000}]'::jsonb, false, '/assets/images/boissons-bar.jpg', NULL, true, 62
+SELECT '11111111-1111-4111-8111-111111111111', c.id, 'vin-rose-maison', 'Vin rosé de la maison', 'Servi frais (33 cl / bouteille).', 2500, '[{"id":"verre-33cl","label":"33 cl / Verre","prix_fcfa":2500},{"id":"bouteille","label":"Bouteille","prix_fcfa":12000}]'::jsonb, false, '/assets/images/vin-rose.jpg', NULL, true, 62
 FROM public.categories c WHERE c.restaurant_id = '11111111-1111-4111-8111-111111111111' AND c.slug_key = 'cat-bieres-vins'
 ON CONFLICT (restaurant_id, slug_key) DO NOTHING;
 

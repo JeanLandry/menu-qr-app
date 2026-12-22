@@ -81,7 +81,7 @@ window.APP_CONFIG = {
       nom: 'Sandwich aux œufs',
       description: '2 œufs, tomate, oignon et pain.',
       prix_fcfa: 1000,
-      photo_url: '/assets/images/petit-dejeuner.jpg',
+      photo_url: '/assets/images/sandwich-oeufs.jpg',
       disponible: true,
     },
     {
@@ -90,7 +90,7 @@ window.APP_CONFIG = {
       nom: 'Sandwich au bœuf',
       description: 'Bœuf sauté, oignon et tomate.',
       prix_fcfa: 2000,
-      photo_url: '/assets/images/brochettes.jpg',
+      photo_url: '/assets/images/sandwich-boeuf.jpg',
       disponible: true,
     },
     {
@@ -99,7 +99,7 @@ window.APP_CONFIG = {
       nom: 'Sandwich jambon-fromage',
       description: 'Jambon de bœuf, fromage ou beurre.',
       prix_fcfa: 2000,
-      photo_url: '/assets/images/petit-dejeuner.jpg',
+      photo_url: '/assets/images/sandwich-jambon.jpg',
       disponible: true,
     },
 
@@ -110,7 +110,7 @@ window.APP_CONFIG = {
       nom: 'Œufs au plat',
       description: '2 œufs et pain.',
       prix_fcfa: 1000,
-      photo_url: '/assets/images/petit-dejeuner.jpg',
+      photo_url: '/assets/images/oeufs-plat.jpg',
       disponible: true,
     },
     {
@@ -119,7 +119,7 @@ window.APP_CONFIG = {
       nom: 'Omelette jambon-fromage',
       description: '2 œufs, jambon de bœuf, fromage et pain.',
       prix_fcfa: 2000,
-      photo_url: '/assets/images/petit-dejeuner.jpg',
+      photo_url: '/assets/images/omelette-fromage.jpg',
       disponible: true,
     },
     {
@@ -139,7 +139,7 @@ window.APP_CONFIG = {
       nom: 'Salade ordinaire (au thon)',
       description: 'Salade verte, thon, pommes de terre, tomates, œuf dur, vinaigrette citronnée.',
       prix_fcfa: 5000,
-      photo_url: '/assets/images/salade.jpg',
+      photo_url: '/assets/images/salade-thon.jpg',
       disponible: true,
     },
     {
@@ -148,7 +148,7 @@ window.APP_CONFIG = {
       nom: 'Crudités aux œufs',
       description: 'Carotte, concombre, tomate, œuf dur, maïs.',
       prix_fcfa: 3000,
-      photo_url: '/assets/images/salade.jpg',
+      photo_url: '/assets/images/crudites-oeufs.jpg',
       disponible: true,
     },
     {
@@ -187,7 +187,7 @@ window.APP_CONFIG = {
         { id: 'classique', label: 'Classique', prix_fcfa: 3500 },
         { id: 'genereuse', label: 'Généreuse', prix_fcfa: 6000 },
       ],
-      photo_url: '/assets/images/tchep.jpg',
+      photo_url: '/assets/images/tchep-poisson.jpg',
       disponible: true,
       badge: 'Spécialité',
     },
@@ -201,7 +201,7 @@ window.APP_CONFIG = {
         { id: 'classique', label: 'Classique', prix_fcfa: 6000 },
         { id: 'genereuse', label: 'Généreuse', prix_fcfa: 8000 },
       ],
-      photo_url: '/assets/images/tchep.jpg',
+      photo_url: '/assets/images/tchep-boukhonk.jpg',
       disponible: true,
     },
     {
@@ -214,7 +214,7 @@ window.APP_CONFIG = {
         { id: 'classique', label: 'Classique', prix_fcfa: 3500 },
         { id: 'genereuse', label: 'Généreuse', prix_fcfa: 6000 },
       ],
-      photo_url: '/assets/images/tchep.jpg',
+      photo_url: '/assets/images/tchep-rouge2.jpg',
       disponible: true,
     },
     {
@@ -227,7 +227,7 @@ window.APP_CONFIG = {
         { id: 'classique', label: 'Classique', prix_fcfa: 3500 },
         { id: 'genereuse', label: 'Généreuse', prix_fcfa: 6000 },
       ],
-      photo_url: '/assets/images/tchep.jpg',
+      photo_url: '/assets/images/tchep-senegal.jpg',
       disponible: true,
     },
     {
@@ -240,7 +240,7 @@ window.APP_CONFIG = {
         { id: 'classique', label: 'Classique', prix_fcfa: 3500 },
         { id: 'genereuse', label: 'Généreuse', prix_fcfa: 6000 },
       ],
-      photo_url: '/assets/images/poulet.jpg',
+      photo_url: '/assets/images/yassa-poulet.jpg',
       disponible: true,
     },
     {
@@ -253,7 +253,7 @@ window.APP_CONFIG = {
         { id: 'classique', label: 'Classique', prix_fcfa: 3500 },
         { id: 'genereuse', label: 'Généreuse', prix_fcfa: 6000 },
       ],
-      photo_url: '/assets/images/attieke.jpg',
+      photo_url: '/assets/images/yassa-poisson.jpg',
       disponible: true,
     },
     {
@@ -266,7 +266,7 @@ window.APP_CONFIG = {
         { id: 'classique', label: 'Classique', prix_fcfa: 6000 },
         { id: 'genereuse', label: 'Généreuse', prix_fcfa: 8000 },
       ],
-      photo_url: '/assets/images/kedjenou.jpg',
+      photo_url: '/assets/images/yassa-mouton.jpg',
       disponible: true,
     },
 
@@ -283,7 +283,7 @@ window.APP_CONFIG = {
         { id: 'grande', label: 'Grande 800 g', prix_fcfa: 15000 },
       ],
       accompagnementOffert: true,
-      photo_url: '/assets/images/attieke.jpg',
+      photo_url: '/assets/images/poisson-braise.jpg',
       disponible: true,
       badge: 'Best-seller',
     },
@@ -298,7 +298,7 @@ window.APP_CONFIG = {
         { id: 'grande', label: 'Grande 800 g', prix_fcfa: 15000 },
       ],
       accompagnementOffert: true,
-      photo_url: '/assets/images/attieke.jpg',
+      photo_url: '/assets/images/sole-braisee.jpg',
       disponible: true,
     },
     {
@@ -326,7 +326,7 @@ window.APP_CONFIG = {
         { id: 'grand', label: 'Grand format', prix_fcfa: 6000 },
       ],
       accompagnementOffert: true,
-      photo_url: '/assets/images/attieke.jpg',
+      photo_url: '/assets/images/poisson-grille.jpg',
       disponible: true,
     },
     {
@@ -340,7 +340,7 @@ window.APP_CONFIG = {
         { id: 'entier', label: 'Entier', prix_fcfa: 6000 },
       ],
       accompagnementOffert: true,
-      photo_url: '/assets/images/poulet.jpg',
+      photo_url: '/assets/images/poulet-grille.jpg',
       disponible: true,
     },
 
@@ -362,7 +362,7 @@ window.APP_CONFIG = {
       description: '3 brochettes grillées à la demande.',
       prix_fcfa: 6000,
       accompagnementOffert: true,
-      photo_url: '/assets/images/brochettes.jpg',
+      photo_url: '/assets/images/brochettes-poulet.jpg',
       disponible: true,
     },
     {
@@ -372,7 +372,7 @@ window.APP_CONFIG = {
       description: '3 brochettes épicées et grillées.',
       prix_fcfa: 6000,
       accompagnementOffert: true,
-      photo_url: '/assets/images/brochettes.jpg',
+      photo_url: '/assets/images/brochettes-bbq.jpg',
       disponible: true,
     },
     {
@@ -382,7 +382,7 @@ window.APP_CONFIG = {
       description: '3 brochettes de poisson frais grillées.',
       prix_fcfa: 8000,
       accompagnementOffert: true,
-      photo_url: '/assets/images/attieke.jpg',
+      photo_url: '/assets/images/brochettes-poisson.jpg',
       disponible: true,
     },
     {
@@ -392,7 +392,7 @@ window.APP_CONFIG = {
       description: '3 brochettes assaisonnées et grillées.',
       prix_fcfa: 7000,
       accompagnementOffert: true,
-      photo_url: '/assets/images/brochettes.jpg',
+      photo_url: '/assets/images/brochettes-escargot.jpg',
       disponible: true,
     },
     {
@@ -415,7 +415,7 @@ window.APP_CONFIG = {
       nom: 'Queue de bœuf sauté',
       description: 'Préparée à la demande avec aromates.',
       prix_fcfa: 10000,
-      photo_url: '/assets/images/kedjenou.jpg',
+      photo_url: '/assets/images/queue-boeuf.jpg',
       disponible: true,
     },
     {
@@ -424,7 +424,7 @@ window.APP_CONFIG = {
       nom: 'Queue de bœuf braisé',
       description: 'Braisée lentement au feu de charbon.',
       prix_fcfa: 10000,
-      photo_url: '/assets/images/kedjenou.jpg',
+      photo_url: '/assets/images/queue-boeuf-braise.jpg',
       disponible: true,
     },
     {
@@ -437,7 +437,7 @@ window.APP_CONFIG = {
         { id: 'classique', label: 'Classique', prix_fcfa: 5000 },
         { id: 'grande', label: 'Grande', prix_fcfa: 10000 },
       ],
-      photo_url: '/assets/images/kedjenou.jpg',
+      photo_url: '/assets/images/soupe-carpe.jpg',
       disponible: true,
     },
     {
@@ -446,7 +446,7 @@ window.APP_CONFIG = {
       nom: 'Sole meunière',
       description: 'Riz inclus.',
       prix_fcfa: 10000,
-      photo_url: '/assets/images/attieke.jpg',
+      photo_url: '/assets/images/sole-meuniere.jpg',
       disponible: true,
     },
     {
@@ -455,7 +455,7 @@ window.APP_CONFIG = {
       nom: 'Steak',
       description: 'Pièce de bœuf grillée à la demande.',
       prix_fcfa: 6000,
-      photo_url: '/assets/images/brochettes.jpg',
+      photo_url: '/assets/images/steak.jpg',
       disponible: true,
     },
 
@@ -475,7 +475,7 @@ window.APP_CONFIG = {
       nom: 'Riz blanc',
       description: 'Portion supplémentaire.',
       prix_fcfa: 1000,
-      photo_url: '/assets/images/kedjenou.jpg',
+      photo_url: '/assets/images/riz-blanc.jpg',
       disponible: true,
     },
     {
@@ -506,7 +506,7 @@ window.APP_CONFIG = {
         { id: 'pdt', label: 'Pomme de terre', prix_fcfa: 1500 },
         { id: 'igname', label: 'Igname', prix_fcfa: 1500 },
       ],
-      photo_url: '/assets/images/alloco.jpg',
+      photo_url: '/assets/images/frites.jpg',
       disponible: true,
     },
     {
@@ -515,7 +515,7 @@ window.APP_CONFIG = {
       nom: 'Igname bouillie',
       description: 'Portion nature.',
       prix_fcfa: 1500,
-      photo_url: '/assets/images/alloco.jpg',
+      photo_url: '/assets/images/igname-bouillie.jpg',
       disponible: true,
     },
     {
@@ -524,7 +524,7 @@ window.APP_CONFIG = {
       nom: 'Purée de pomme de terre',
       description: 'Purée maison onctueuse.',
       prix_fcfa: 2500,
-      photo_url: '/assets/images/alloco.jpg',
+      photo_url: '/assets/images/puree.jpg',
       disponible: true,
     },
     {
@@ -533,7 +533,7 @@ window.APP_CONFIG = {
       nom: 'Légumes',
       description: 'Accompagnement de légumes sautés.',
       prix_fcfa: 2000,
-      photo_url: '/assets/images/salade.jpg',
+      photo_url: '/assets/images/legumes-sautes.jpg',
       disponible: true,
     },
 
@@ -544,7 +544,7 @@ window.APP_CONFIG = {
       nom: 'Gingembre',
       description: 'Jus maison bien frais, 33 cl.',
       prix_fcfa: 1000,
-      photo_url: '/assets/images/bissap.jpg',
+      photo_url: '/assets/images/jus-gingembre.jpg',
       disponible: true,
       badge: 'Maison',
     },
@@ -564,7 +564,7 @@ window.APP_CONFIG = {
       nom: 'Citron',
       description: 'Jus de citron pressé maison, 33 cl.',
       prix_fcfa: 1000,
-      photo_url: '/assets/images/bissap.jpg',
+      photo_url: '/assets/images/jus-citron.jpg',
       disponible: true,
     },
     {
@@ -577,7 +577,7 @@ window.APP_CONFIG = {
         { id: '50cl', label: '50 cl', prix_fcfa: 500 },
         { id: '1.5l', label: '1,5 L', prix_fcfa: 1000 },
       ],
-      photo_url: '/assets/images/bissap.jpg',
+      photo_url: '/assets/images/eau-minerale.jpg',
       disponible: true,
     },
     {
@@ -591,7 +591,7 @@ window.APP_CONFIG = {
         { id: 'fanta', label: 'Fanta', prix_fcfa: 1000 },
         { id: 'sprite', label: 'Sprite', prix_fcfa: 1000 },
       ],
-      photo_url: '/assets/images/bissap.jpg',
+      photo_url: '/assets/images/soda-coca.jpg',
       disponible: true,
     },
     {
@@ -600,7 +600,7 @@ window.APP_CONFIG = {
       nom: 'Orangina',
       description: 'Bouteille 33 cl.',
       prix_fcfa: 1000,
-      photo_url: '/assets/images/bissap.jpg',
+      photo_url: '/assets/images/orangina.jpg',
       disponible: true,
     },
 
@@ -611,7 +611,7 @@ window.APP_CONFIG = {
       nom: 'Café espresso',
       description: 'Une tasse.',
       prix_fcfa: 1500,
-      photo_url: '/assets/images/petit-dejeuner.jpg',
+      photo_url: '/assets/images/cafe-espresso.jpg',
       disponible: true,
     },
     {
@@ -620,7 +620,7 @@ window.APP_CONFIG = {
       nom: 'Café au lait',
       description: 'Une tasse.',
       prix_fcfa: 1500,
-      photo_url: '/assets/images/petit-dejeuner.jpg',
+      photo_url: '/assets/images/cafe-lait.jpg',
       disponible: true,
     },
     {
@@ -629,7 +629,7 @@ window.APP_CONFIG = {
       nom: 'Café nescafé',
       description: 'Une tasse.',
       prix_fcfa: 1500,
-      photo_url: '/assets/images/petit-dejeuner.jpg',
+      photo_url: '/assets/images/cafe-noir.jpg',
       disponible: true,
     },
     {
@@ -638,7 +638,7 @@ window.APP_CONFIG = {
       nom: 'Thé',
       description: 'Une tasse.',
       prix_fcfa: 1000,
-      photo_url: '/assets/images/petit-dejeuner.jpg',
+      photo_url: '/assets/images/the-chaud.jpg',
       disponible: true,
     },
 
@@ -649,7 +649,7 @@ window.APP_CONFIG = {
       nom: 'Bock',
       description: '33 cl bien fraîche.',
       prix_fcfa: 1500,
-      photo_url: '/assets/images/boissons-bar.jpg',
+      photo_url: '/assets/images/biere-bock.jpg',
       disponible: true,
     },
     {
@@ -658,7 +658,7 @@ window.APP_CONFIG = {
       nom: 'Ivoire',
       description: '33 cl bien fraîche.',
       prix_fcfa: 1500,
-      photo_url: '/assets/images/boissons-bar.jpg',
+      photo_url: '/assets/images/biere-blonde.jpg',
       disponible: true,
     },
     {
@@ -676,7 +676,7 @@ window.APP_CONFIG = {
       nom: 'Doppel',
       description: '33 cl bien fraîche.',
       prix_fcfa: 1500,
-      photo_url: '/assets/images/boissons-bar.jpg',
+      photo_url: '/assets/images/biere-blonde.jpg',
       disponible: true,
     },
     {
@@ -685,7 +685,7 @@ window.APP_CONFIG = {
       nom: 'Heineken',
       description: '33 cl bien fraîche.',
       prix_fcfa: 1500,
-      photo_url: '/assets/images/boissons-bar.jpg',
+      photo_url: '/assets/images/biere-heineken.jpg',
       disponible: true,
     },
     {
@@ -694,7 +694,7 @@ window.APP_CONFIG = {
       nom: 'Guinness',
       description: '33 cl bien fraîche.',
       prix_fcfa: 1500,
-      photo_url: '/assets/images/boissons-bar.jpg',
+      photo_url: '/assets/images/biere-guinness.jpg',
       disponible: true,
     },
     {
@@ -707,7 +707,7 @@ window.APP_CONFIG = {
         { id: 'verre-33cl', label: '33 cl / Verre', prix_fcfa: 2500 },
         { id: 'bouteille', label: 'Bouteille', prix_fcfa: 12000 },
       ],
-      photo_url: '/assets/images/boissons-bar.jpg',
+      photo_url: '/assets/images/vin-rouge.jpg',
       disponible: true,
     },
     {
@@ -720,7 +720,7 @@ window.APP_CONFIG = {
         { id: 'verre-33cl', label: '33 cl / Verre', prix_fcfa: 2500 },
         { id: 'bouteille', label: 'Bouteille', prix_fcfa: 12000 },
       ],
-      photo_url: '/assets/images/boissons-bar.jpg',
+      photo_url: '/assets/images/vin-blanc.jpg',
       disponible: true,
     },
     {
@@ -733,7 +733,7 @@ window.APP_CONFIG = {
         { id: 'verre-33cl', label: '33 cl / Verre', prix_fcfa: 2500 },
         { id: 'bouteille', label: 'Bouteille', prix_fcfa: 12000 },
       ],
-      photo_url: '/assets/images/boissons-bar.jpg',
+      photo_url: '/assets/images/vin-rose.jpg',
       disponible: true,
     },
   ],
