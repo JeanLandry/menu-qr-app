@@ -35,7 +35,9 @@
     statusFilter: 'all',
     lastKnownCount: 0,
     qr: {
-      baseUrl: window.location.origin,
+      baseUrl: /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(window.location.origin)
+        ? (getRestaurant().publicUrl || 'https://menu-qr-app-jxw8.vercel.app')
+        : window.location.origin,
       start: 1,
       end: Math.min(20, Number(getRestaurant().nb_tables) || 20),
       layout: '2x2',
@@ -281,7 +283,7 @@
         alertEl.classList.remove('hidden');
         alertEl.classList.add('is-ok');
         alertEl.innerHTML =
-          `<strong>QR Codes actifs :</strong> chaque scan ouvre directement <code>${escapeHtml(base)}/m/${escapeHtml(slug)}?table=N</code> et envoie les commandes vers WhatsApp <strong>${escapeHtml(state.restaurant.whatsapp)}</strong>.`;
+          `<strong>QR Codes actifs :</strong> chaque scan ouvre directement <code>${escapeHtml(base)}/?table=N</code> et envoie les commandes vers WhatsApp <strong>${escapeHtml(state.restaurant.whatsapp)}</strong>.`;
       }
       if (isLocal) alertEl.classList.remove('is-ok');
     }
@@ -307,8 +309,8 @@
       sheet.dataset.layout = state.qr.layout;
 
       for (const tableNum of chunk) {
-        const menuUrl = `${base}/m/${slug}?table=${tableNum}`;
-        const localTestUrl = `/m/${slug}?table=${tableNum}`;
+        const menuUrl = `${base}/?table=${tableNum}`;
+        const localTestUrl = menuUrl;
         let svgMarkup = '';
         let versionTag = '';
         try {

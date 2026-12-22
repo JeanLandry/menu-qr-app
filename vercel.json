@@ -2,9 +2,9 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/admin", "destination": "/admin.html" },
-    { "source": "/m/:slug/:table", "destination": "/index.html" },
-    { "source": "/m/:slug", "destination": "/index.html" }
+    { "source": "/admin", "destination": "/admin" },
+    { "source": "/m/:slug/:table", "destination": "/" },
+    { "source": "/m/:slug", "destination": "/" }
   ],
   "headers": [
     {

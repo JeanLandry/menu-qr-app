@@ -21,6 +21,7 @@ window.APP_CONFIG = {
     horaires: 'Petit-déj 7h–10h · Déj & Dîner dès 11h',
     couleur: '#C48A18',
     nb_tables: 20,
+    publicUrl: 'https://menu-qr-app-jxw8.vercel.app',
   },
 
   accompagnementsOfferts: [
