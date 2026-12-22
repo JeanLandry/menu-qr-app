@@ -73,6 +73,9 @@
           <button type="button" class="admin-tab" data-tab="orders">
             Commandes <span id="nav-unread-badge" class="nav-badge hidden tabular">0</span>
           </button>
+          <button type="button" class="admin-tab" data-tab="reservations">
+            Réservations <span id="nav-res-badge" class="nav-badge hidden tabular">0</span>
+          </button>
           <button type="button" class="admin-tab" data-tab="menu">Plats &amp; Prix</button>
           <button type="button" class="admin-tab" data-tab="qr">QR Codes</button>
           <button type="button" class="admin-tab" data-tab="settings">Paramètres</button>
@@ -257,7 +260,45 @@
       <div id="orders-grid" class="orders-grid"></div>
     </section>
 
-    <!-- Onglet 3 : Plats, Prix, Photos & Disponibilité -->
+    <!-- Onglet 3 : Réservations de table à distance -->
+    <section id="tab-reservations" class="hidden print-hidden">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Réservations</div>
+          <div id="res-kpi-total" class="kpi-value tabular">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">En attente</div>
+          <div id="res-kpi-pending" class="kpi-value tabular">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Confirmées</div>
+          <div id="res-kpi-confirmed" class="kpi-value tabular">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Couverts prévus</div>
+          <div id="res-kpi-guests" class="kpi-value tabular">0</div>
+        </div>
+      </div>
+
+      <div id="admin-res-notice" class="qr-warn-banner hidden" style="margin-bottom:14px;"></div>
+
+      <div class="status-filters">
+        <div id="admin-res-chips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-test-res-notif" type="button" class="link-btn" style="font-size:12px;">
+            Tester la voix
+          </button>
+          <button id="btn-refresh-res" type="button" class="link-btn" style="font-size:12px;">
+            Actualiser
+          </button>
+        </div>
+      </div>
+
+      <div id="res-grid" class="res-grid"></div>
+    </section>
+
+    <!-- Onglet 4 : Plats, Prix, Photos & Disponibilité -->
     <section id="tab-menu" class="hidden print-hidden">
       <div class="admin-panel">
         <div class="qr-controls-head" style="margin-bottom:14px;">

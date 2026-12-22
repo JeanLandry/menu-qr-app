@@ -26,8 +26,14 @@
       <div id="welcome-monogram" class="welcome-monogram" aria-hidden="true">PD</div>
       <h1 id="welcome-title" class="welcome-title">Petit Dakar - Vridi</h1>
       <p id="welcome-sub" class="welcome-sub">
-        Bienvenue ! Renseignez votre nom et votre numéro de table pour accéder au menu.
+        Commandez sur place, à emporter ou réservez votre table à l’avance.
       </p>
+
+      <div id="welcome-mode-tabs" class="mode-tabs" role="tablist" aria-label="Type de demande">
+        <button type="button" class="mode-tab active" data-mode="table" role="tab" aria-selected="true">Sur place</button>
+        <button type="button" class="mode-tab" data-mode="emporter" role="tab" aria-selected="false">À emporter</button>
+        <button type="button" class="mode-tab" data-mode="reservation" role="tab" aria-selected="false">Réserver</button>
+      </div>
 
       <form id="welcome-form" class="welcome-form" novalidate>
         <label class="field-label" for="welcome-name">
@@ -43,11 +49,85 @@
           />
         </label>
 
-        <label class="field-label" for="welcome-table">
-          Numéro de votre table
-          <select id="welcome-table" class="field-input welcome-input tabular" required></select>
-          <span id="welcome-table-hint" class="welcome-hint hidden"></span>
-        </label>
+        <!-- Mode Sur place : Numéro de table -->
+        <div id="welcome-fields-table" class="welcome-mode-fields">
+          <label class="field-label" for="welcome-table">
+            Numéro de votre table
+            <select id="welcome-table" class="field-input welcome-input tabular" required></select>
+            <span id="welcome-table-hint" class="welcome-hint hidden"></span>
+          </label>
+        </div>
+
+        <!-- Mode À emporter : Téléphone & Heure de retrait -->
+        <div id="welcome-fields-emporter" class="welcome-mode-fields hidden">
+          <div class="welcome-row-2">
+            <label class="field-label" for="welcome-phone-emp">
+              Téléphone
+              <input
+                id="welcome-phone-emp"
+                type="tel"
+                class="field-input welcome-input"
+                placeholder="07 00 00 00 00"
+                autocomplete="tel"
+              />
+            </label>
+            <label class="field-label" for="welcome-pickup-time">
+              Heure de retrait
+              <input id="welcome-pickup-time" type="time" class="field-input welcome-input tabular" />
+            </label>
+          </div>
+          <span class="welcome-hint is-info">Commandez à distance et récupérez votre repas chaud au comptoir.</span>
+        </div>
+
+        <!-- Mode Réserver une place : Téléphone, Date, Heure, Personnes & Note -->
+        <div id="welcome-fields-reservation" class="welcome-mode-fields hidden">
+          <label class="field-label" for="welcome-phone-res">
+            Téléphone
+            <input
+              id="welcome-phone-res"
+              type="tel"
+              class="field-input welcome-input"
+              placeholder="Ex : 07 00 00 00 00"
+              autocomplete="tel"
+            />
+          </label>
+          <div class="welcome-row-2">
+            <label class="field-label" for="welcome-res-date">
+              Date
+              <input id="welcome-res-date" type="date" class="field-input welcome-input tabular" />
+            </label>
+            <label class="field-label" for="welcome-res-time">
+              Heure d’arrivée
+              <input id="welcome-res-time" type="time" class="field-input welcome-input tabular" />
+            </label>
+          </div>
+          <label class="field-label" for="welcome-res-guests">
+            Nombre de personnes
+            <select id="welcome-res-guests" class="field-input welcome-input tabular">
+              <option value="1">1 personne</option>
+              <option value="2" selected>2 personnes</option>
+              <option value="3">3 personnes</option>
+              <option value="4">4 personnes</option>
+              <option value="5">5 personnes</option>
+              <option value="6">6 personnes</option>
+              <option value="7">7 personnes</option>
+              <option value="8">8 personnes</option>
+              <option value="10">10 personnes</option>
+              <option value="12">12 personnes</option>
+              <option value="15">15+ personnes (groupe)</option>
+            </select>
+          </label>
+          <label class="field-label" for="welcome-res-note">
+            Demande particulière (optionnel)
+            <input
+              id="welcome-res-note"
+              type="text"
+              class="field-input welcome-input"
+              placeholder="Ex : Terrasse, anniversaire, calme…"
+              maxlength="140"
+            />
+          </label>
+        </div>
 
         <p id="welcome-error" class="lock-error hidden" role="alert"></p>
 
@@ -57,6 +137,36 @@
       </form>
     </div>
   </section>
+
+  <!-- Modale Confirmation de Réservation -->
+  <div id="reserve-confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="reserve-confirm-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="reserve-confirm-title" class="modal-title">Réservation envoyée</h2>
+        <button type="button" class="btn-close" data-close="reserve-confirm-modal" aria-label="Fermer">×</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div class="confirm-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <p id="res-confirm-summary" style="margin:0;font-weight:800;font-size:17px;">Table réservée</p>
+        <p id="res-confirm-meta" class="tabular" style="margin:4px 0 0;color:var(--accent);font-weight:700;font-size:15px;"></p>
+        <p style="margin:8px 0 0;font-size:13px;color:var(--ink-secondary);">
+          Appuyez ci-dessous pour envoyer votre demande de réservation sur WhatsApp afin que l’équipe vous la confirme rapidement.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <a id="res-confirm-wa-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary-full">
+          Envoyer sur WhatsApp
+        </a>
+        <button id="btn-res-browse-menu" type="button" class="btn-secondary-full">
+          Consulter le menu en attendant
+        </button>
+      </div>
+    </div>
+  </div>
 
   <div class="app-shell">
     <!-- En-tête noir & or inspiré de l'affiche Petit Dakar - Vridi -->

@@ -14,6 +14,7 @@ window.AppStore = (() => {
     restaurant: 'mqr_pdv_restaurant_v2',
     availability: 'mqr_pdv_plats_availability_v2',
     orders: 'mqr_pdv_commandes_v2',
+    reservations: 'mqr_pdv_reservations_v1',
     session: 'mqr_pdv_sb_session_v1',
   };
 
@@ -469,26 +470,68 @@ window.AppStore = (() => {
 
   function parseClientFromNote(rawNote) {
     const text = String(rawNote || '').trim();
-    if (!text) return { clientName: '', noteText: '' };
-    const m = text.match(/^Client\s*:\s*([^|\n]+?)(?:\s*(?:\||\n)\s*([\s\S]*))?$/i);
-    if (!m) return { clientName: '', noteText: text };
-    return {
-      clientName: m[1].trim(),
-      noteText: (m[2] || '').trim(),
+    const empty = {
+      clientName: '',
+      orderMode: 'table',
+      phone: '',
+      pickupTime: '',
+      noteText: '',
     };
+    if (!text) return empty;
+
+    // Supporte "Client : Nom | Mode : À emporter | Tél : ... | Retrait : ... | note"
+    if (!/^Client\s*:/i.test(text) && !/^Mode\s*:/i.test(text)) {
+      return { ...empty, noteText: text };
+    }
+
+    const parts = text.split(/\s*\|\s*/);
+    const out = { ...empty };
+    const extra = [];
+    for (const part of parts) {
+      const mClient = part.match(/^Client\s*:\s*(.+)$/i);
+      const mMode = part.match(/^Mode\s*:\s*(.+)$/i);
+      const mTel = part.match(/^T[eé]l\s*:\s*(.+)$/i);
+      const mRetrait = part.match(/^Retrait\s*:\s*(.+)$/i);
+      if (mClient) out.clientName = mClient[1].trim();
+      else if (mMode) {
+        out.orderMode = /emporter/i.test(mMode[1]) ? 'emporter' : 'table';
+      } else if (mTel) out.phone = mTel[1].trim();
+      else if (mRetrait) out.pickupTime = mRetrait[1].trim();
+      else if (part.trim()) extra.push(part.trim());
+    }
+    out.noteText = extra.join(' | ');
+    return out;
   }
 
-  function composeOrderNote(clientName, noteClient) {
-    const name = String(clientName || '').trim().replace(/[|\r\n]+/g, ' ');
+  function composeOrderNote({ clientName = '', orderMode = 'table', phone = '', pickupTime = '', noteClient = '' }) {
+    const clean = (v) => String(v || '').trim().replace(/[|\r\n]+/g, ' ');
+    const segments = [];
+    const name = clean(clientName);
+    const tel = clean(phone);
+    const pickup = clean(pickupTime);
     const note = String(noteClient || '').trim();
-    if (name && note) return `Client : ${name} | ${note}`;
-    if (name) return `Client : ${name}`;
-    return note || null;
+
+    if (name) segments.push(`Client : ${name}`);
+    if (orderMode === 'emporter') {
+      segments.push('Mode : À emporter');
+      if (tel) segments.push(`Tél : ${tel}`);
+      if (pickup) segments.push(`Retrait : ${pickup}`);
+    }
+    if (note) segments.push(note);
+    return segments.length ? segments.join(' | ') : null;
   }
 
-  async function createOrder({ tableNum, items, noteClient, clientName = '' }) {
+  async function createOrder({ tableNum, items, noteClient, clientName = '', orderMode = 'table', phone = '', pickupTime = '' }) {
     const cleanName = String(clientName || '').trim();
-    const composedNote = composeOrderNote(cleanName, noteClient);
+    const isTakeaway = orderMode === 'emporter';
+    const safeTable = isTakeaway ? 1 : (Number(tableNum) || 1);
+    const composedNote = composeOrderNote({
+      clientName: cleanName,
+      orderMode: isTakeaway ? 'emporter' : 'table',
+      phone,
+      pickupTime,
+      noteClient,
+    });
     const cleanItems = items.map((item) => ({
       plat_id: item.plat_id || item.id,
       variant_id: item.variant_id || null,
@@ -509,7 +552,7 @@ window.AppStore = (() => {
           headers: publicHeaders(),
           body: JSON.stringify({
             p_restaurant_id: restaurantId,
-            p_table_num: tableNum,
+            p_table_num: safeTable,
             p_items: cleanItems.map((i) => ({
               plat_id: i.plat_id,
               variant_id: i.variant_id,
@@ -522,7 +565,11 @@ window.AppStore = (() => {
         if (res.ok) {
           const row = await res.json();
           if (channel) channel.postMessage({ key: KEYS.orders, at: Date.now(), remote: true });
-          return { ...row, client_nom: cleanName || parseClientFromNote(row.note_client).clientName };
+          return {
+            ...row,
+            client_nom: cleanName || parseClientFromNote(row.note_client).clientName,
+            order_mode: isTakeaway ? 'emporter' : 'table',
+          };
         }
       } catch (err) {
         console.warn('Fallback local pour la commande :', err);
@@ -535,12 +582,13 @@ window.AppStore = (() => {
     const order = {
       id: `cmd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       numero_commande: lastNum + 1,
-      table_num: tableNum,
+      table_num: safeTable,
       items_json: cleanItems,
       total_fcfa: totalFcfa,
       statut: 'en_attente',
       note_client: composedNote,
       client_nom: cleanName || null,
+      order_mode: isTakeaway ? 'emporter' : 'table',
       created_at: new Date().toISOString(),
     };
     orders.unshift(order);
@@ -587,11 +635,20 @@ window.AppStore = (() => {
     const phone = String(restaurant.whatsapp || '+2250172134141').replace(/[^\d]/g, '');
     const parsed = parseClientFromNote(order.note_client);
     const clientName = order.client_nom || parsed.clientName;
+    const isTakeaway = order.order_mode === 'emporter' || parsed.orderMode === 'emporter';
     const noteText = parsed.noteText;
     const lines = [
-      `*Nouvelle commande #${order.numero_commande} — ${restaurant.nom}*`,
-      `📍 *Table ${order.table_num}*`,
+      isTakeaway
+        ? `*🛍️ Commande À EMPORTER #${order.numero_commande} — ${restaurant.nom}*`
+        : `*Nouvelle commande #${order.numero_commande} — ${restaurant.nom}*`,
     ];
+    if (isTakeaway) {
+      lines.push('🛍️ *Mode : À emporter*');
+      if (parsed.pickupTime) lines.push(`⏰ *Retrait prévu : ${parsed.pickupTime}*`);
+      if (parsed.phone) lines.push(`📞 *Téléphone : ${parsed.phone}*`);
+    } else {
+      lines.push(`📍 *Table ${order.table_num}*`);
+    }
     if (clientName) {
       lines.push(`👤 *Client : ${clientName}*`);
     }
@@ -608,8 +665,130 @@ window.AppStore = (() => {
     return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
   }
 
+  /* ---- Réservations de table à distance ---- */
+  function getReservations() {
+    const list = safeRead(KEYS.reservations, []);
+    return Array.isArray(list) ? list : [];
+  }
+
+  async function fetchAdminReservations() {
+    const { url, restaurantId } = sbCfg();
+    const headers = await authHeaders();
+    const res = await fetch(
+      `${url}/rest/v1/reservations?restaurant_id=eq.${restaurantId}&order=date_reservation.asc,heure_reservation.asc,created_at.desc&limit=200`,
+      { headers }
+    );
+    if (!res.ok) {
+      const err = new Error('Table reservations absente.');
+      err.code = 'RESERVATIONS_TABLE_MISSING';
+      throw err;
+    }
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows : [];
+  }
+
+  async function createReservation({ clientNom, telephone, dateReservation, heureReservation, nbPersonnes, note }) {
+    const cleanNom = String(clientNom || '').trim();
+    const cleanTel = String(telephone || '').trim();
+    const cleanDate = String(dateReservation || '').trim();
+    const cleanHeure = String(heureReservation || '').trim();
+    const guests = Math.max(1, Math.min(50, Number(nbPersonnes) || 2));
+    const cleanNote = String(note || '').trim() || null;
+
+    if (remoteReady) {
+      const { url, restaurantId } = sbCfg();
+      try {
+        const res = await fetch(`${url}/rest/v1/rpc/creer_reservation`, {
+          method: 'POST',
+          headers: publicHeaders(),
+          body: JSON.stringify({
+            p_restaurant_id: restaurantId,
+            p_client_nom: cleanNom,
+            p_telephone: cleanTel,
+            p_date_reservation: cleanDate,
+            p_heure_reservation: cleanHeure,
+            p_nb_personnes: guests,
+            p_note: cleanNote,
+          }),
+        });
+        if (res.ok) {
+          const row = await res.json();
+          if (channel) channel.postMessage({ key: KEYS.reservations, at: Date.now(), remote: true });
+          return row;
+        }
+      } catch (err) {
+        console.warn('Fallback local pour la réservation :', err);
+      }
+    }
+
+    const list = getReservations();
+    const lastNum = list.reduce((max, r) => Math.max(max, Number(r.numero_reservation) || 200), 200);
+    const created = {
+      id: `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      numero_reservation: lastNum + 1,
+      client_nom: cleanNom,
+      telephone: cleanTel,
+      date_reservation: cleanDate,
+      heure_reservation: cleanHeure,
+      nb_personnes: guests,
+      note: cleanNote,
+      statut: 'en_attente',
+      created_at: new Date().toISOString(),
+    };
+    list.unshift(created);
+    safeWrite(KEYS.reservations, list);
+    return created;
+  }
+
+  function updateReservationStatus(id, nextStatus) {
+    const list = getReservations();
+    const idx = list.findIndex((r) => r.id === id);
+    if (idx === -1) return null;
+    list[idx] = { ...list[idx], statut: nextStatus, updated_at: new Date().toISOString() };
+    safeWrite(KEYS.reservations, list);
+    return list[idx];
+  }
+
+  async function updateReservationStatusRemote(id, nextStatus) {
+    const { url } = sbCfg();
+    const headers = await authHeaders({ Prefer: 'return=representation' });
+    const res = await fetch(`${url}/rest/v1/reservations?id=eq.${id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ statut: nextStatus }),
+    });
+    if (!res.ok) throw new Error('Mise à jour de la réservation impossible.');
+    return (await res.json())[0];
+  }
+
+  async function deleteReservationRemote(id) {
+    const { url } = sbCfg();
+    const headers = await authHeaders();
+    const res = await fetch(`${url}/rest/v1/reservations?id=eq.${id}`, {
+      method: 'DELETE',
+      headers,
+    });
+    if (!res.ok) throw new Error('Suppression impossible.');
+  }
+
+  function buildReservationWhatsAppUrl(reservation, restaurant) {
+    const phone = String(restaurant.whatsapp || '+2250172134141').replace(/[^\d]/g, '');
+    const lines = [
+      `*📅 Nouvelle réservation de table #${reservation.numero_reservation || ''} — ${restaurant.nom}*`,
+      `👤 *Client : ${reservation.client_nom}*`,
+      `📞 *Téléphone : ${reservation.telephone}*`,
+      `🗓️ *Date : ${reservation.date_reservation}*`,
+      `⏰ *Heure : ${reservation.heure_reservation}*`,
+      `👥 *Personnes : ${reservation.nb_personnes}*`,
+    ];
+    if (reservation.note) {
+      lines.push(`📝 Note : ${reservation.note}`);
+    }
+    return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
+  }
+
   /* ---- Notifications temps réel Supabase Realtime (WebSocket natif) ---- */
-  function subscribeOrdersRealtime(onInsert, onChange) {
+  function subscribeOrdersRealtime(onInsert, onChange, onReservationInsert, includeReservations = false) {
     const { enabled, url, key, restaurantId } = sbCfg();
     const s = getSession();
     if (!enabled || !s || !s.access_token || !('WebSocket' in window)) return () => {};
@@ -632,15 +811,22 @@ window.AppStore = (() => {
       }
 
       ws.addEventListener('open', () => {
+        const changes = [
+          { event: 'INSERT', schema: 'public', table: 'commandes', filter: `restaurant_id=eq.${restaurantId}` },
+          { event: 'UPDATE', schema: 'public', table: 'commandes', filter: `restaurant_id=eq.${restaurantId}` },
+        ];
+        if (includeReservations) {
+          changes.push(
+            { event: 'INSERT', schema: 'public', table: 'reservations', filter: `restaurant_id=eq.${restaurantId}` },
+            { event: 'UPDATE', schema: 'public', table: 'reservations', filter: `restaurant_id=eq.${restaurantId}` }
+          );
+        }
         const joinMsg = {
           topic,
           event: 'phx_join',
           payload: {
             config: {
-              postgres_changes: [
-                { event: 'INSERT', schema: 'public', table: 'commandes', filter: `restaurant_id=eq.${restaurantId}` },
-                { event: 'UPDATE', schema: 'public', table: 'commandes', filter: `restaurant_id=eq.${restaurantId}` },
-              ],
+              postgres_changes: changes,
             },
             access_token: s.access_token,
           },
@@ -660,7 +846,13 @@ window.AppStore = (() => {
           const msg = JSON.parse(evt.data);
           if (msg.event === 'postgres_changes' && msg.payload && msg.payload.data) {
             const data = msg.payload.data;
-            if (data.type === 'INSERT' && data.record && typeof onInsert === 'function') {
+            if (data.table === 'reservations') {
+              if (data.type === 'INSERT' && data.record && typeof onReservationInsert === 'function') {
+                onReservationInsert(data.record);
+              } else if (typeof onChange === 'function') {
+                onChange(data);
+              }
+            } else if (data.type === 'INSERT' && data.record && typeof onInsert === 'function') {
               onInsert(data.record);
             } else if (typeof onChange === 'function') {
               onChange(data);
@@ -739,6 +931,13 @@ window.AppStore = (() => {
     deleteOrderRemote,
     clearOrders,
     buildWhatsAppUrl,
+    getReservations,
+    fetchAdminReservations,
+    createReservation,
+    updateReservationStatus,
+    updateReservationStatusRemote,
+    deleteReservationRemote,
+    buildReservationWhatsAppUrl,
     subscribeOrdersRealtime,
     subscribe,
   };

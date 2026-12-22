@@ -16,21 +16,49 @@
     seedDemoOrderIfEmpty,
     createOrder,
     buildWhatsAppUrl,
+    createReservation,
+    buildReservationWhatsAppUrl,
     subscribe,
   } = window.AppStore;
 
   const CART_KEY_PREFIX = 'mqr_pdv_cart_table_';
   const CLIENT_NAME_KEY = 'mqr_pdv_client_name_v1';
+  const CLIENT_PHONE_KEY = 'mqr_pdv_client_phone_v1';
+  const ORDER_MODE_KEY = 'mqr_pdv_order_mode_v1';
+  const PICKUP_TIME_KEY = 'mqr_pdv_pickup_time_v1';
   const WELCOMED_SESSION_KEY = 'mqr_pdv_welcomed_v1';
+
+  const safeLsGet = (key, fallback = '') => {
+    try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
+  };
+  const safeLsSet = (key, val) => {
+    try { localStorage.setItem(key, val); } catch { /* ignorer si stockage bloqué */ }
+  };
+
+  function defaultTodayIso() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function defaultRoundedTime(offsetMinutes = 30) {
+    const d = new Date(Date.now() + offsetMinutes * 60000);
+    const mins = Math.ceil(d.getMinutes() / 15) * 15;
+    d.setMinutes(mins, 0, 0);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
 
   const state = {
     restaurant: getRestaurant(),
     plats: getPlats(),
     tableNum: 1,
     tableLocked: false,
-    clientName: (() => {
-      try { return localStorage.getItem(CLIENT_NAME_KEY) || ''; } catch { return ''; }
-    })(),
+    welcomeMode: 'table', // 'table' | 'emporter' | 'reservation'
+    orderMode: safeLsGet(ORDER_MODE_KEY) === 'emporter' ? 'emporter' : 'table',
+    clientName: safeLsGet(CLIENT_NAME_KEY, ''),
+    phone: safeLsGet(CLIENT_PHONE_KEY, ''),
+    pickupTime: safeLsGet(PICKUP_TIME_KEY, ''),
     activeCategory: 'all',
     searchQuery: '',
     selectedVariant: {}, // { [platId]: variantId }
@@ -100,7 +128,9 @@
   }
 
   function cartStorageKey() {
-    return `${CART_KEY_PREFIX}${state.tableNum}`;
+    return state.orderMode === 'emporter'
+      ? `${CART_KEY_PREFIX}emporter`
+      : `${CART_KEY_PREFIX}${state.tableNum}`;
   }
 
   function loadCart() {
@@ -220,16 +250,29 @@
 
   function renderHeader() {
     applyTheme(state.restaurant);
-    document.title = `${state.restaurant.nom} — Table ${state.tableNum}`;
+    const isTakeaway = state.orderMode === 'emporter';
+    document.title = isTakeaway
+      ? `${state.restaurant.nom} — À emporter`
+      : `${state.restaurant.nom} — Table ${state.tableNum}`;
     $('brand-mark').textContent = getInitials(state.restaurant.nom);
     $('brand-name').textContent = state.restaurant.nom;
     $('brand-sub').textContent = state.restaurant.sousTitre || "Saveurs d'ici et d'ailleurs";
-    $('table-badge-label').textContent = `Table ${state.tableNum}`;
+    $('table-badge-label').textContent = isTakeaway
+      ? (state.pickupTime ? `À emporter · ${state.pickupTime}` : 'À emporter')
+      : `Table ${state.tableNum}`;
     const badgeBtn = $('btn-table-badge');
     if (badgeBtn) {
-      badgeBtn.disabled = state.tableLocked;
-      badgeBtn.style.cursor = state.tableLocked ? 'default' : 'pointer';
-      badgeBtn.setAttribute('aria-label', state.tableLocked ? `Table ${state.tableNum}` : 'Changer de numéro de table');
+      badgeBtn.classList.toggle('is-takeaway', isTakeaway);
+      badgeBtn.disabled = !isTakeaway && state.tableLocked;
+      badgeBtn.style.cursor = !isTakeaway && state.tableLocked ? 'default' : 'pointer';
+      badgeBtn.setAttribute(
+        'aria-label',
+        isTakeaway
+          ? 'Modifier la commande à emporter'
+          : state.tableLocked
+          ? `Table ${state.tableNum}`
+          : 'Changer de numéro de table'
+      );
     }
 
     const infoHoraires = $('info-horaires');
@@ -411,11 +454,12 @@
     const { count, total } = getCartTotals();
     const bar = $('cart-bar');
     const orderBtn = $('btn-bar-order');
+    const modeLabel = state.orderMode === 'emporter' ? 'À emporter' : `Table ${state.tableNum}`;
 
     $('cart-count').textContent = String(count);
     $('cart-total').textContent = formatFCFA(total);
     $('cart-label').textContent =
-      count === 0 ? `Table ${state.tableNum} · Panier vide` : `Table ${state.tableNum} · Voir le panier`;
+      count === 0 ? `${modeLabel} · Panier vide` : `${modeLabel} · Voir le panier`;
 
     bar.classList.toggle('empty', count === 0);
     orderBtn.disabled = count === 0;
@@ -435,13 +479,21 @@
 
   function renderCartModal() {
     const { items, total } = getCartTotals();
-    $('cart-modal-title').textContent = `Votre commande · Table ${state.tableNum}`;
+    const isTakeaway = state.orderMode === 'emporter';
+    const modeLabel = isTakeaway ? 'À emporter' : `Table ${state.tableNum}`;
+    $('cart-modal-title').textContent = `Votre commande · ${modeLabel}`;
     $('cart-modal-total').textContent = formatFCFA(total);
     const clientLbl = $('cart-client-label');
     if (clientLbl) {
-      clientLbl.textContent = state.clientName
-        ? `${state.clientName} · Table ${state.tableNum}`
-        : `Table ${state.tableNum}`;
+      const bits = [];
+      if (state.clientName) bits.push(state.clientName);
+      if (isTakeaway) {
+        bits.push('À emporter');
+        if (state.pickupTime) bits.push(`Retrait ${state.pickupTime}`);
+      } else {
+        bits.push(`Table ${state.tableNum}`);
+      }
+      clientLbl.textContent = bits.join(' · ') || modeLabel;
     }
 
     if (items.length === 0) {
@@ -477,6 +529,34 @@
     );
   }
 
+  function setWelcomeMode(mode) {
+    const valid = ['table', 'emporter', 'reservation'].includes(mode) ? mode : 'table';
+    state.welcomeMode = valid;
+
+    document.querySelectorAll('#welcome-mode-tabs [data-mode]').forEach((btn) => {
+      const active = btn.dataset.mode === valid;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    const fTable = $('welcome-fields-table');
+    const fEmp = $('welcome-fields-emporter');
+    const fRes = $('welcome-fields-reservation');
+    if (fTable) fTable.classList.toggle('hidden', valid !== 'table');
+    if (fEmp) fEmp.classList.toggle('hidden', valid !== 'emporter');
+    if (fRes) fRes.classList.toggle('hidden', valid !== 'reservation');
+
+    const submitBtn = $('welcome-submit');
+    if (submitBtn) {
+      if (valid === 'emporter') submitBtn.textContent = 'Commander à emporter';
+      else if (valid === 'reservation') submitBtn.textContent = 'Confirmer ma réservation';
+      else submitBtn.textContent = 'Accéder au menu';
+    }
+
+    const errEl = $('welcome-error');
+    if (errEl) errEl.classList.add('hidden');
+  }
+
   function renderWelcomeScreen() {
     const screen = $('welcome-screen');
     if (!screen) return;
@@ -508,11 +588,42 @@
         hint.classList.add('hidden');
       }
     }
+
+    const phoneEmp = $('welcome-phone-emp');
+    const phoneRes = $('welcome-phone-res');
+    if (phoneEmp && !phoneEmp.value) phoneEmp.value = state.phone || '';
+    if (phoneRes && !phoneRes.value) phoneRes.value = state.phone || '';
+
+    const pickupInput = $('welcome-pickup-time');
+    if (pickupInput && !pickupInput.value) {
+      pickupInput.value = state.pickupTime || defaultRoundedTime(30);
+    }
+
+    const resDateInput = $('welcome-res-date');
+    if (resDateInput) {
+      const today = defaultTodayIso();
+      resDateInput.min = today;
+      if (!resDateInput.value) resDateInput.value = today;
+    }
+
+    const resTimeInput = $('welcome-res-time');
+    if (resTimeInput && !resTimeInput.value) {
+      resTimeInput.value = defaultRoundedTime(60);
+    }
+
+    setWelcomeMode(state.welcomeMode);
   }
 
-  function openWelcomeScreen() {
+  function openWelcomeScreen(initialMode = null) {
     const screen = $('welcome-screen');
     if (!screen) return;
+    if (initialMode) {
+      state.welcomeMode = initialMode;
+    } else if (state.orderMode === 'emporter') {
+      state.welcomeMode = 'emporter';
+    } else {
+      state.welcomeMode = 'table';
+    }
     renderWelcomeScreen();
     $('welcome-error').classList.add('hidden');
     screen.classList.remove('hidden');
@@ -532,46 +643,157 @@
     }
   }
 
-  function handleWelcomeSubmit(e) {
+  function showWelcomeError(msg, focusEl = null) {
+    const errEl = $('welcome-error');
+    errEl.textContent = msg;
+    errEl.classList.remove('hidden');
+    if (focusEl) focusEl.focus();
+  }
+
+  function formatDateFr(isoDate) {
+    try {
+      const [y, m, d] = String(isoDate || '').split('-').map(Number);
+      if (!y || !m || !d) return isoDate;
+      return new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' }).format(
+        new Date(y, m - 1, d)
+      );
+    } catch {
+      return isoDate;
+    }
+  }
+
+  async function handleWelcomeSubmit(e) {
     e.preventDefault();
     const errEl = $('welcome-error');
     const nameVal = ($('welcome-name').value || '').trim();
-    const maxTables = Number(state.restaurant.nb_tables) || 20;
-    const rawTable = state.tableLocked ? state.tableNum : Number($('welcome-table').value);
+    const mode = state.welcomeMode;
 
     if (nameVal.length < 2) {
-      errEl.textContent = 'Veuillez renseigner votre nom (au moins 2 lettres).';
-      errEl.classList.remove('hidden');
-      $('welcome-name').focus();
+      showWelcomeError('Veuillez renseigner votre nom (au moins 2 lettres).', $('welcome-name'));
       return;
     }
-    if (!Number.isInteger(rawTable) || rawTable < 1 || rawTable > maxTables) {
-      errEl.textContent = `Veuillez choisir une table valide (1 à ${maxTables}).`;
-      errEl.classList.remove('hidden');
+
+    if (mode === 'table') {
+      const maxTables = Number(state.restaurant.nb_tables) || 20;
+      const rawTable = state.tableLocked ? state.tableNum : Number($('welcome-table').value);
+      if (!Number.isInteger(rawTable) || rawTable < 1 || rawTable > maxTables) {
+        showWelcomeError(`Veuillez choisir une table valide (1 à ${maxTables}).`);
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      state.clientName = nameVal;
+      state.orderMode = 'table';
+      safeLsSet(CLIENT_NAME_KEY, nameVal);
+      safeLsSet(ORDER_MODE_KEY, 'table');
+      try { sessionStorage.setItem(WELCOMED_SESSION_KEY, '1'); } catch { /* ignore */ }
+
+      if (!state.tableLocked) {
+        setTableNumber(rawTable);
+      } else {
+        loadCart();
+        renderHeader();
+        renderMenu();
+        renderCartBar();
+      }
+      if ($('cart-modal').classList.contains('open')) renderCartModal();
+      closeWelcomeScreen();
+      showToast(`Bienvenue ${nameVal} · Table ${state.tableNum}`);
+      return;
+    }
+
+    if (mode === 'emporter') {
+      const phoneVal = ($('welcome-phone-emp').value || '').trim();
+      const digits = phoneVal.replace(/[^\d]/g, '');
+      const pickupVal = ($('welcome-pickup-time').value || '').trim();
+      if (digits.length < 6) {
+        showWelcomeError('Veuillez renseigner un numéro de téléphone valide.', $('welcome-phone-emp'));
+        return;
+      }
+      if (!pickupVal) {
+        showWelcomeError('Veuillez choisir votre heure de retrait.', $('welcome-pickup-time'));
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      state.clientName = nameVal;
+      state.phone = phoneVal;
+      state.pickupTime = pickupVal;
+      state.orderMode = 'emporter';
+      safeLsSet(CLIENT_NAME_KEY, nameVal);
+      safeLsSet(CLIENT_PHONE_KEY, phoneVal);
+      safeLsSet(PICKUP_TIME_KEY, pickupVal);
+      safeLsSet(ORDER_MODE_KEY, 'emporter');
+      try { sessionStorage.setItem(WELCOMED_SESSION_KEY, '1'); } catch { /* ignore */ }
+
+      loadCart();
+      renderHeader();
+      renderMenu();
+      renderCartBar();
+      if ($('cart-modal').classList.contains('open')) renderCartModal();
+      closeWelcomeScreen();
+      showToast(`À emporter · Retrait prévu à ${pickupVal}`);
+      return;
+    }
+
+    // Mode réservation de table à distance
+    const phoneVal = ($('welcome-phone-res').value || '').trim();
+    const digits = phoneVal.replace(/[^\d]/g, '');
+    const resDate = ($('welcome-res-date').value || '').trim();
+    const resTime = ($('welcome-res-time').value || '').trim();
+    const resGuests = Math.max(1, Math.min(50, Number($('welcome-res-guests').value) || 2));
+    const resNote = ($('welcome-res-note').value || '').trim();
+
+    if (digits.length < 6) {
+      showWelcomeError('Veuillez renseigner un numéro de téléphone valide.', $('welcome-phone-res'));
+      return;
+    }
+    if (!resDate) {
+      showWelcomeError('Veuillez choisir la date de réservation.', $('welcome-res-date'));
+      return;
+    }
+    if (!resTime) {
+      showWelcomeError('Veuillez choisir l’heure d’arrivée.', $('welcome-res-time'));
       return;
     }
 
     errEl.classList.add('hidden');
-    state.clientName = nameVal;
+    const submitBtn = $('welcome-submit');
+    const prevText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Envoi en cours…';
+
     try {
-      localStorage.setItem(CLIENT_NAME_KEY, nameVal);
-      sessionStorage.setItem(WELCOMED_SESSION_KEY, '1');
-    } catch {
-      // ignorer si stockage bloqué
-    }
+      const reservation = await createReservation({
+        clientNom: nameVal,
+        telephone: phoneVal,
+        dateReservation: resDate,
+        heureReservation: resTime,
+        nbPersonnes: resGuests,
+        note: resNote,
+      });
 
-    if (!state.tableLocked) {
-      setTableNumber(rawTable);
-    } else {
-      renderHeader();
-      renderCartBar();
-    }
+      state.clientName = nameVal;
+      state.phone = phoneVal;
+      safeLsSet(CLIENT_NAME_KEY, nameVal);
+      safeLsSet(CLIENT_PHONE_KEY, phoneVal);
+      try { sessionStorage.setItem(WELCOMED_SESSION_KEY, '1'); } catch { /* ignore */ }
 
-    if ($('cart-modal').classList.contains('open')) {
-      renderCartModal();
+      const waUrl = buildReservationWhatsAppUrl(reservation, state.restaurant);
+      $('res-confirm-summary').textContent = `Merci ${nameVal} ! Réservation #${reservation.numero_reservation || ''}`;
+      $('res-confirm-meta').textContent = `${formatDateFr(resDate)} à ${resTime} · ${resGuests} ${resGuests > 1 ? 'personnes' : 'personne'}`;
+      $('res-confirm-wa-link').href = waUrl;
+      $('welcome-res-note').value = '';
+
+      closeWelcomeScreen();
+      openModal('reserve-confirm-modal');
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      showWelcomeError(err.message || 'Impossible d’enregistrer la réservation.');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = prevText;
     }
-    closeWelcomeScreen();
-    showToast(`Bienvenue ${nameVal} · Table ${state.tableNum}`);
   }
 
   function renderTablePicker() {
@@ -603,6 +825,7 @@
       return;
     }
 
+    const isTakeaway = state.orderMode === 'emporter';
     const btn = $('btn-confirm-order');
     btn.disabled = true;
     const originalLabel = btn.innerHTML;
@@ -614,6 +837,9 @@
         items,
         noteClient: $('order-note').value,
         clientName: state.clientName,
+        orderMode: state.orderMode,
+        phone: isTakeaway ? state.phone : '',
+        pickupTime: isTakeaway ? state.pickupTime : '',
       });
 
       const waUrl = buildWhatsAppUrl(order, state.restaurant);
@@ -627,7 +853,9 @@
       renderCartBar();
       closeModal('cart-modal');
 
-      $('confirm-order-num').textContent = state.clientName
+      $('confirm-order-num').textContent = isTakeaway
+        ? `Merci ${state.clientName} ! À emporter #${order.numero_commande}${state.pickupTime ? ` · Retrait ${state.pickupTime}` : ''}`
+        : state.clientName
         ? `Merci ${state.clientName} ! Commande #${order.numero_commande} · Table ${order.table_num}`
         : `Commande #${order.numero_commande} · Table ${order.table_num}`;
       $('confirm-order-total').textContent = formatFCFA(order.total_fcfa);
@@ -644,9 +872,28 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll('#welcome-mode-tabs [data-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => setWelcomeMode(btn.dataset.mode));
+    });
+
+    const phoneEmp = $('welcome-phone-emp');
+    const phoneRes = $('welcome-phone-res');
+    if (phoneEmp && phoneRes) {
+      phoneEmp.addEventListener('input', () => { phoneRes.value = phoneEmp.value; });
+      phoneRes.addEventListener('input', () => { phoneEmp.value = phoneRes.value; });
+    }
+
     const welcomeForm = $('welcome-form');
     if (welcomeForm) {
       welcomeForm.addEventListener('submit', handleWelcomeSubmit);
+    }
+
+    const browseAfterRes = $('btn-res-browse-menu');
+    if (browseAfterRes) {
+      browseAfterRes.addEventListener('click', () => {
+        closeModal('reserve-confirm-modal');
+        showToast('Bonne visite sur notre menu !');
+      });
     }
 
     const editClientBtn = $('btn-edit-client');
@@ -657,6 +904,10 @@
     }
 
     $('btn-table-badge').addEventListener('click', () => {
+      if (state.orderMode === 'emporter') {
+        openWelcomeScreen('emporter');
+        return;
+      }
       if (state.tableLocked) return;
       renderTablePicker();
       openModal('table-modal');
@@ -705,6 +956,11 @@
 
   seedDemoOrderIfEmpty();
   state.tableNum = parseTableFromUrl();
+  // Si un QR Code de table a été scanné, on privilégie le mode Sur place
+  if (state.tableLocked) {
+    state.orderMode = 'table';
+    state.welcomeMode = 'table';
+  }
   loadCart();
   renderHeader();
   renderCategories();
@@ -712,7 +968,7 @@
   renderCartBar();
   bindEvents();
 
-  // Afficher le formulaire Nom & Numéro de table à chaque ouverture de l'application
+  // Afficher le formulaire d'accueil (Sur place / À emporter / Réserver) à chaque ouverture
   const alreadyWelcomed = (() => {
     try { return sessionStorage.getItem(WELCOMED_SESSION_KEY) === '1'; } catch { return false; }
   })();

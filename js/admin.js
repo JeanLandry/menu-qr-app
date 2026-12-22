@@ -35,6 +35,12 @@
     deleteOrderRemote,
     clearOrders,
     buildWhatsAppUrl,
+    getReservations,
+    fetchAdminReservations,
+    updateReservationStatus,
+    updateReservationStatusRemote,
+    deleteReservationRemote,
+    buildReservationWhatsAppUrl,
     subscribeOrdersRealtime,
     subscribe,
   } = window.AppStore;
@@ -48,6 +54,14 @@
     annulee: { label: 'Annulée' },
   };
 
+  const RES_STATUS_META = {
+    all: { label: 'Toutes' },
+    en_attente: { label: 'En attente' },
+    confirmee: { label: 'Confirmée' },
+    refusee: { label: 'Refusée' },
+    terminee: { label: 'Terminée' },
+  };
+
   const LOCAL_AUTH_KEY = 'mqr_pdv_admin_auth_v1';
   const PIN_HASH_KEY = 'mqr_pdv_admin_pin_hash_v1';
   const NOTIF_MUTE_KEY = 'mqr_pdv_admin_notif_on_v1';
@@ -55,14 +69,20 @@
 
   const state = {
     mode: 'local', // 'supabase' | 'local'
+    resMode: 'local', // 'supabase' | 'local'
     restaurant: getRestaurant(),
     orders: [],
+    reservations: [],
     activeTab: 'dashboard',
     dashPeriod: 'day', // 'day' | 'week' | 'month' | 'all'
     statusFilter: 'all',
+    resFilter: 'all',
     knownOrderIds: new Set(),
+    knownResIds: new Set(),
     initialLoaded: false,
+    resInitialLoaded: false,
     unreadCount: 0,
+    resUnreadCount: 0,
     notifEnabled: localStorage.getItem(NOTIF_MUTE_KEY) !== '0',
     pollTimer: null,
     stopRealtime: null,
@@ -223,10 +243,29 @@
 
   function announceNewOrder(order, { cancelPending = false } = {}) {
     if (!state.notifEnabled) return;
-    const tableNum = Number(order.table_num);
-    const phrase = Number.isFinite(tableNum) && tableNum > 0
-      ? `Commande reçue, table ${tableNum}.`
-      : 'Commande reçue.';
+    const parsed = parseClientFromNote(order.note_client);
+    const isTakeaway = order.order_mode === 'emporter' || parsed.orderMode === 'emporter';
+    let phrase = 'Commande reçue.';
+    if (isTakeaway) {
+      phrase = 'Commande à emporter reçue.';
+    } else {
+      const tableNum = Number(order.table_num);
+      if (Number.isFinite(tableNum) && tableNum > 0) {
+        phrase = `Commande reçue, table ${tableNum}.`;
+      }
+    }
+    playOrderChime();
+    setTimeout(() => speakText(phrase, { cancelPending }), 360);
+  }
+
+  function announceNewReservation(res, { cancelPending = false } = {}) {
+    if (!state.notifEnabled) return;
+    const guests = Number(res && res.nb_personnes) || 0;
+    const phrase = guests > 1
+      ? `Nouvelle réservation pour ${guests} personnes.`
+      : guests === 1
+      ? 'Nouvelle réservation pour une personne.'
+      : 'Nouvelle réservation reçue.';
     playOrderChime();
     setTimeout(() => speakText(phrase, { cancelPending }), 360);
   }
@@ -244,17 +283,43 @@
     label.textContent = state.notifEnabled ? 'Voix ON' : 'Voix OFF';
   }
 
+  function updatePageTitle() {
+    const total = state.unreadCount + state.resUnreadCount;
+    if (total > 0) {
+      if (state.unreadCount > 0 && state.resUnreadCount > 0) {
+        document.title = `(${total}) Nouvelles alertes · Petit Dakar`;
+      } else if (state.resUnreadCount > 0) {
+        document.title = `(${state.resUnreadCount}) Nouvelle réservation ! · Petit Dakar`;
+      } else {
+        document.title = `(${state.unreadCount}) Nouvelle commande ! · Petit Dakar`;
+      }
+    } else {
+      document.title = BASE_TITLE;
+    }
+  }
+
   function updateUnreadBadge() {
     const badge = $('nav-unread-badge');
     if (!badge) return;
     if (state.unreadCount > 0) {
       badge.textContent = state.unreadCount > 99 ? '99+' : String(state.unreadCount);
       badge.classList.remove('hidden');
-      document.title = `(${state.unreadCount}) Nouvelle commande ! · Petit Dakar`;
     } else {
       badge.classList.add('hidden');
-      document.title = BASE_TITLE;
     }
+    updatePageTitle();
+  }
+
+  function updateResUnreadBadge() {
+    const badge = $('nav-res-badge');
+    if (!badge) return;
+    if (state.resUnreadCount > 0) {
+      badge.textContent = state.resUnreadCount > 99 ? '99+' : String(state.resUnreadCount);
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+    updatePageTitle();
   }
 
   function showLiveNotifCard(order) {
@@ -262,13 +327,15 @@
     if (!stack) return;
     const parsed = parseClientFromNote(order.note_client);
     const clientName = order.client_nom || parsed.clientName;
+    const isTakeaway = order.order_mode === 'emporter' || parsed.orderMode === 'emporter';
+    const titleText = isTakeaway
+      ? `À emporter #${escapeHtml(order.numero_commande)}${parsed.pickupTime ? ` · ${escapeHtml(parsed.pickupTime)}` : ''}`
+      : `Nouvelle commande #${escapeHtml(order.numero_commande)} · Table ${escapeHtml(order.table_num)}`;
     const card = document.createElement('div');
     card.className = 'live-notif-card';
     card.innerHTML = `
       <div class="live-notif-main">
-        <div class="live-notif-title">
-          Nouvelle commande #${escapeHtml(order.numero_commande)} · Table ${escapeHtml(order.table_num)}
-        </div>
+        <div class="live-notif-title">${titleText}</div>
         <div class="live-notif-sub tabular">
           ${clientName ? `${escapeHtml(clientName)} · ` : ''}${formatFCFA(order.total_fcfa)}
         </div>
@@ -295,6 +362,42 @@
     setTimeout(removeCard, 12000);
   }
 
+  function showLiveResNotifCard(res) {
+    const stack = $('live-notif-stack');
+    if (!stack) return;
+    const card = document.createElement('div');
+    card.className = 'live-notif-card';
+    card.innerHTML = `
+      <div class="live-notif-main">
+        <div class="live-notif-title">
+          Réservation #${escapeHtml(res.numero_reservation || '')} · ${escapeHtml(res.nb_personnes)} pers.
+        </div>
+        <div class="live-notif-sub tabular">
+          ${escapeHtml(res.client_nom)} · ${escapeHtml(res.date_reservation)} à ${escapeHtml(res.heure_reservation)}
+        </div>
+      </div>
+      <div class="live-notif-actions">
+        <button type="button" class="live-notif-btn">Voir</button>
+        <button type="button" class="live-notif-close" aria-label="Fermer">×</button>
+      </div>
+    `;
+    const removeCard = () => {
+      card.classList.add('is-leaving');
+      setTimeout(() => card.remove(), 220);
+    };
+    card.querySelector('.live-notif-btn').addEventListener('click', () => {
+      removeCard();
+      switchTab('reservations');
+    });
+    card.querySelector('.live-notif-close').addEventListener('click', removeCard);
+    stack.prepend(card);
+
+    while (stack.children.length > 3) {
+      stack.lastElementChild.remove();
+    }
+    setTimeout(removeCard, 12000);
+  }
+
   function triggerNewOrderNotification(order, { isTest = false } = {}) {
     announceNewOrder(order, { cancelPending: isTest });
     if (!isTest && state.activeTab !== 'orders') {
@@ -311,13 +414,49 @@
       try {
         const parsed = parseClientFromNote(order.note_client);
         const clientName = order.client_nom || parsed.clientName;
-        const n = new Notification(`Nouvelle commande #${order.numero_commande} · Table ${order.table_num}`, {
+        const isTakeaway = order.order_mode === 'emporter' || parsed.orderMode === 'emporter';
+        const title = isTakeaway
+          ? `À emporter #${order.numero_commande}${parsed.pickupTime ? ` · ${parsed.pickupTime}` : ''}`
+          : `Nouvelle commande #${order.numero_commande} · Table ${order.table_num}`;
+        const n = new Notification(title, {
           body: `${clientName ? `${clientName} · ` : ''}${formatFCFA(order.total_fcfa)}`,
           tag: `cmd-${order.id}`,
         });
         n.onclick = () => {
           window.focus();
           switchTab('orders');
+          n.close();
+        };
+      } catch {
+        // ignore in unsupported WebViews
+      }
+    }
+  }
+
+  function triggerNewReservationNotification(res, { isTest = false } = {}) {
+    announceNewReservation(res, { cancelPending: isTest });
+    if (!isTest && state.activeTab !== 'reservations') {
+      state.resUnreadCount += 1;
+      updateResUnreadBadge();
+    }
+    showLiveResNotifCard(res);
+
+    if (
+      state.notifEnabled &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    ) {
+      try {
+        const n = new Notification(
+          `Réservation · ${res.nb_personnes} pers. (${res.date_reservation} ${res.heure_reservation})`,
+          {
+            body: `${res.client_nom}${res.telephone ? ` · ${res.telephone}` : ''}`,
+            tag: `res-${res.id}`,
+          }
+        );
+        n.onclick = () => {
+          window.focus();
+          switchTab('reservations');
           n.close();
         };
       } catch {
@@ -592,11 +731,14 @@
           .join('')
       : `<p class="breakdown-empty">Aucune vente enregistrée sur cette période.</p>`;
 
-    // Tables les plus actives
+    // Tables les plus actives (sépare les commandes À emporter)
     const tableMap = {};
     sum.valid.forEach((o) => {
-      const k = o.table_num;
-      if (!tableMap[k]) tableMap[k] = { table: k, count: 0, rev: 0 };
+      const parsed = parseClientFromNote(o.note_client);
+      const isTakeaway = o.order_mode === 'emporter' || parsed.orderMode === 'emporter';
+      const k = isTakeaway ? 'emporter' : `table-${o.table_num}`;
+      const label = isTakeaway ? 'À emporter' : `Table ${o.table_num}`;
+      if (!tableMap[k]) tableMap[k] = { label, count: 0, rev: 0 };
       tableMap[k].count += 1;
       tableMap[k].rev += Number(o.total_fcfa) || 0;
     });
@@ -610,7 +752,7 @@
             (t) => `
           <div class="breakdown-row">
             <div class="breakdown-meta">
-              <span class="breakdown-name"><strong>Table ${t.table}</strong> (${t.count} cmd)</span>
+              <span class="breakdown-name"><strong>${escapeHtml(t.label)}</strong> (${t.count} cmd)</span>
               <strong class="tabular">${formatFCFA(t.rev)}</strong>
             </div>
             <div class="breakdown-track"><div class="breakdown-fill" style="width:${Math.round((t.rev / maxTableRev) * 100)}%"></div></div>
@@ -653,18 +795,22 @@
       showToast('Aucune commande à exporter sur cette période.');
       return;
     }
-    const headers = ['Numero', 'Date', 'Table', 'Client', 'Statut', 'Total_FCFA', 'Articles', 'Note'];
+    const headers = ['Numero', 'Date', 'Mode', 'Table', 'Client', 'Telephone', 'Retrait', 'Statut', 'Total_FCFA', 'Articles', 'Note'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csv = [
       headers.join(';'),
       ...rows.map((o) => {
         const parsed = parseClientFromNote(o.note_client);
         const clientName = o.client_nom || parsed.clientName;
+        const isTakeaway = o.order_mode === 'emporter' || parsed.orderMode === 'emporter';
         return [
           o.numero_commande,
           o.created_at,
-          o.table_num,
+          isTakeaway ? 'À emporter' : 'Sur place',
+          isTakeaway ? '' : o.table_num,
           clientName,
+          parsed.phone || '',
+          parsed.pickupTime || '',
           o.statut,
           o.total_fcfa,
           (o.items_json || []).map((i) => `${i.quantite}x ${i.nom}`).join(' | '),
@@ -743,7 +889,9 @@
         const meta = STATUS_META[order.statut] || { label: order.statut };
         const parsed = parseClientFromNote(order.note_client);
         const clientName = order.client_nom || parsed.clientName;
+        const isTakeaway = order.order_mode === 'emporter' || parsed.orderMode === 'emporter';
         const noteText = parsed.noteText;
+        const phoneHref = parsed.phone ? `tel:${parsed.phone.replace(/[^\d+]/g, '')}` : '';
         const itemsHtml = (order.items_json || [])
           .map(
             (i) =>
@@ -756,9 +904,13 @@
           <article class="order-card ${order.statut === 'en_attente' ? 'is-new' : ''}">
             <div class="order-top">
               <div>
-                <div class="order-id tabular">Commande #${order.numero_commande} · Table ${order.table_num}</div>
+                <div class="order-id tabular">Commande #${order.numero_commande}${isTakeaway ? '' : ` · Table ${order.table_num}`}</div>
                 <div class="order-meta">${formatDateShort(order.created_at)} à ${formatTime(order.created_at)}</div>
-                ${clientName ? `<div class="order-client-line">Client : ${escapeHtml(clientName)}</div>` : ''}
+                <div>
+                  ${isTakeaway ? `<span class="order-mode-badge is-takeaway">À emporter${parsed.pickupTime ? ` · ${escapeHtml(parsed.pickupTime)}` : ''}</span>` : ''}
+                  ${clientName ? `<span class="order-client-line">Client : ${escapeHtml(clientName)}</span>` : ''}
+                </div>
+                ${parsed.phone ? `<a href="${escapeHtml(phoneHref)}" class="order-phone-link">${escapeHtml(parsed.phone)}</a>` : ''}
               </div>
               <span class="status-pill status-${order.statut}">${meta.label}</span>
             </div>
@@ -830,6 +982,201 @@
           await deleteOrderRemote(btn.dataset.delOrder);
           showToast('Commande supprimée');
           await loadOrders();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    });
+  }
+
+  /* ---- Onglet Réservations de table à distance ---- */
+  function formatResDate(isoDate) {
+    try {
+      const [y, m, d] = String(isoDate || '').split('-').map(Number);
+      if (!y || !m || !d) return isoDate || '';
+      return new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: 'short' }).format(
+        new Date(y, m - 1, d)
+      );
+    } catch {
+      return isoDate || '';
+    }
+  }
+
+  async function loadReservations({ notifyNew = false } = {}) {
+    let list = [];
+    if (state.mode === 'supabase') {
+      try {
+        list = await fetchAdminReservations();
+        state.resMode = 'supabase';
+      } catch (err) {
+        if (err && err.code === 'RESERVATIONS_TABLE_MISSING') {
+          state.resMode = 'local';
+          list = getReservations();
+        } else {
+          showToast(err.message || 'Impossible de charger les réservations.');
+          return;
+        }
+      }
+    } else {
+      state.resMode = 'local';
+      list = getReservations();
+    }
+
+    if (state.resInitialLoaded && notifyNew) {
+      const newcomers = list.filter((r) => !state.knownResIds.has(r.id));
+      newcomers.reverse().forEach((r) => triggerNewReservationNotification(r));
+    }
+    state.reservations = list;
+    state.knownResIds = new Set(list.map((r) => r.id));
+    state.resInitialLoaded = true;
+
+    renderReservations();
+  }
+
+  function renderResChips(reservations) {
+    const el = $('admin-res-chips');
+    if (!el) return;
+    const counts = {
+      all: reservations.length,
+      en_attente: reservations.filter((r) => r.statut === 'en_attente').length,
+      confirmee: reservations.filter((r) => r.statut === 'confirmee').length,
+      refusee: reservations.filter((r) => r.statut === 'refusee').length,
+      terminee: reservations.filter((r) => r.statut === 'terminee').length,
+    };
+
+    el.innerHTML = Object.entries(counts)
+      .map(
+        ([key, count]) =>
+          `<button type="button" class="cat-chip ${state.resFilter === key ? 'active' : ''}" data-res-filter="${key}">${RES_STATUS_META[key].label} (${count})</button>`
+      )
+      .join('');
+
+    el.querySelectorAll('[data-res-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.resFilter = btn.dataset.resFilter;
+        renderReservations();
+      });
+    });
+  }
+
+  function renderReservations() {
+    const grid = $('res-grid');
+    if (!grid) return;
+
+    const notice = $('admin-res-notice');
+    if (notice) {
+      if (state.mode === 'supabase' && state.resMode !== 'supabase') {
+        notice.classList.remove('hidden');
+        notice.innerHTML =
+          '<strong>Synchro cloud en attente :</strong> exécutez <code>supabase/upgrade_reservations.sql</code> dans Supabase → SQL Editor pour centraliser toutes les réservations à distance entre tous les appareils.';
+      } else {
+        notice.classList.add('hidden');
+      }
+    }
+
+    const list = state.reservations || [];
+    const pending = list.filter((r) => r.statut === 'en_attente').length;
+    const confirmed = list.filter((r) => r.statut === 'confirmee').length;
+    const guests = list
+      .filter((r) => r.statut === 'en_attente' || r.statut === 'confirmee')
+      .reduce((s, r) => s + (Number(r.nb_personnes) || 0), 0);
+
+    $('res-kpi-total').textContent = String(list.length);
+    $('res-kpi-pending').textContent = String(pending);
+    $('res-kpi-confirmed').textContent = String(confirmed);
+    $('res-kpi-guests').textContent = String(guests);
+
+    renderResChips(list);
+
+    const visible = list.filter((r) => state.resFilter === 'all' || r.statut === state.resFilter);
+    if (visible.length === 0) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1 / -1;">
+        <p style="margin:0 0 6px;font-weight:700;color:var(--ink);">Aucune réservation à afficher</p>
+        <p style="margin:0;font-size:13px;">Les demandes de réservation envoyées depuis l’onglet « Réserver » apparaîtront ici.</p>
+      </div>`;
+      return;
+    }
+
+    grid.innerHTML = visible
+      .map((r) => {
+        const meta = RES_STATUS_META[r.statut] || { label: r.statut };
+        const telHref = r.telephone ? `tel:${String(r.telephone).replace(/[^\d+]/g, '')}` : '';
+        const waUrl = buildReservationWhatsAppUrl(r, state.restaurant);
+        const guestLabel = `${r.nb_personnes} ${Number(r.nb_personnes) > 1 ? 'personnes' : 'personne'}`;
+
+        const actions = [];
+        if (r.statut === 'en_attente') {
+          actions.push(`<button type="button" class="btn-status primary" data-res-status="confirmee" data-res-id="${r.id}">Confirmer</button>`);
+          actions.push(`<button type="button" class="btn-status danger" data-res-status="refusee" data-res-id="${r.id}">Refuser</button>`);
+        } else if (r.statut === 'confirmee') {
+          actions.push(`<button type="button" class="btn-status primary" data-res-status="terminee" data-res-id="${r.id}">Terminée</button>`);
+        }
+        actions.push(`<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-status" style="text-align:center;">WhatsApp</a>`);
+        if (state.resMode === 'supabase' && (r.statut === 'refusee' || r.statut === 'terminee')) {
+          actions.push(`<button type="button" class="btn-status danger" data-del-res="${r.id}" title="Supprimer">×</button>`);
+        }
+
+        return `
+          <article class="res-card ${r.statut === 'en_attente' ? 'is-new' : ''}">
+            <div class="order-top">
+              <div>
+                <div class="order-id tabular">Réservation #${escapeHtml(r.numero_reservation || '')}</div>
+                <div class="order-meta">Reçue le ${formatDateShort(r.created_at)} à ${formatTime(r.created_at)}</div>
+                <div class="order-client-line">${escapeHtml(r.client_nom)}</div>
+              </div>
+              <span class="status-pill status-${escapeHtml(r.statut)}">${meta.label}</span>
+            </div>
+
+            <div class="res-details">
+              <div>
+                <span class="res-detail-label">Date</span>
+                <span class="res-detail-val">${escapeHtml(formatResDate(r.date_reservation))}</span>
+              </div>
+              <div>
+                <span class="res-detail-label">Heure</span>
+                <span class="res-detail-val tabular">${escapeHtml(r.heure_reservation)}</span>
+              </div>
+              <div>
+                <span class="res-detail-label">Personnes</span>
+                <span class="res-detail-val tabular">${escapeHtml(guestLabel)}</span>
+              </div>
+              <div>
+                <span class="res-detail-label">Téléphone</span>
+                ${telHref ? `<a href="${escapeHtml(telHref)}" class="res-detail-val" style="color:var(--accent);text-decoration:underline;">${escapeHtml(r.telephone)}</a>` : `<span class="res-detail-val">—</span>`}
+              </div>
+            </div>
+
+            ${r.note ? `<p class="order-note">Note : ${escapeHtml(r.note)}</p>` : ''}
+
+            <div class="order-actions">${actions.join('')}</div>
+          </article>
+        `;
+      })
+      .join('');
+
+    grid.querySelectorAll('[data-res-status]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const next = btn.dataset.resStatus;
+        try {
+          if (state.resMode === 'supabase') {
+            await updateReservationStatusRemote(btn.dataset.resId, next);
+          } else {
+            updateReservationStatus(btn.dataset.resId, next);
+          }
+          showToast(`Réservation : ${RES_STATUS_META[next].label}`);
+          await loadReservations();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    });
+
+    grid.querySelectorAll('[data-del-res]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await deleteReservationRemote(btn.dataset.delRes);
+          showToast('Réservation supprimée');
+          await loadReservations();
         } catch (err) {
           showToast(err.message);
         }
@@ -1135,12 +1482,18 @@
     );
     $('tab-dashboard').classList.toggle('hidden', tab !== 'dashboard');
     $('tab-orders').classList.toggle('hidden', tab !== 'orders');
+    $('tab-reservations').classList.toggle('hidden', tab !== 'reservations');
     $('tab-menu').classList.toggle('hidden', tab !== 'menu');
     $('tab-qr').classList.toggle('hidden', tab !== 'qr');
     $('tab-settings').classList.toggle('hidden', tab !== 'settings');
     if (tab === 'orders') {
       state.unreadCount = 0;
       updateUnreadBadge();
+    }
+    if (tab === 'reservations') {
+      state.resUnreadCount = 0;
+      updateResUnreadBadge();
+      renderReservations();
     }
     if (tab === 'dashboard') renderDashboard();
     if (tab === 'qr') renderQrCodes();
@@ -1164,7 +1517,10 @@
       });
     });
     $('btn-export-csv').addEventListener('click', exportOrdersCsv);
-    $('btn-dash-refresh').addEventListener('click', () => loadOrders());
+    $('btn-dash-refresh').addEventListener('click', () => {
+      loadOrders();
+      loadReservations();
+    });
 
     $('btn-notif-toggle').addEventListener('click', async () => {
       state.notifEnabled = !state.notifEnabled;
@@ -1202,7 +1558,27 @@
       );
     });
 
+    $('btn-test-res-notif').addEventListener('click', async () => {
+      unlockAudio();
+      if ('Notification' in window && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch { /* ignore */ }
+      }
+      triggerNewReservationNotification(
+        {
+          id: 'test-res',
+          numero_reservation: 205,
+          client_nom: 'Awa Koné',
+          telephone: '07 00 99 18 38',
+          date_reservation: new Date().toISOString().slice(0, 10),
+          heure_reservation: '19:30',
+          nb_personnes: 4,
+        },
+        { isTest: true }
+      );
+    });
+
     $('btn-refresh-orders').addEventListener('click', () => loadOrders());
+    $('btn-refresh-res').addEventListener('click', () => loadReservations());
     $('btn-clear-orders').addEventListener('click', () => {
       if (state.mode === 'supabase') return;
       clearOrders();
@@ -1270,6 +1646,7 @@
 
     subscribe(({ key }) => {
       if (key === KEYS.orders) loadOrders({ notifyNew: true });
+      else if (key === KEYS.reservations) loadReservations({ notifyNew: true });
       else if (key === KEYS.restaurant && state.mode === 'local') {
         state.restaurant = getRestaurant();
         renderBrand();
@@ -1282,13 +1659,14 @@
     document.addEventListener('pointerdown', unlockAudio, { once: true });
   }
 
-  function unlockDashboard() {
+  async function unlockDashboard() {
     $('admin-lock').classList.add('hidden');
     $('admin-protected').classList.remove('hidden');
     state.restaurant = getRestaurant();
     renderBrand();
     updateNotifButtonUi();
     updateUnreadBadge();
+    updateResUnreadBadge();
     renderMenuManager();
     fillSettingsForm();
     fillQrControls();
@@ -1296,11 +1674,17 @@
       dashboardBooted = true;
       bindDashboardEvents();
     }
-    loadOrders({ notifyNew: false });
+    await Promise.all([
+      loadOrders({ notifyNew: false }),
+      loadReservations({ notifyNew: false }),
+    ]);
 
     if (state.mode === 'supabase') {
       if (!state.pollTimer) {
-        state.pollTimer = setInterval(() => loadOrders({ notifyNew: true }), 8000);
+        state.pollTimer = setInterval(() => {
+          loadOrders({ notifyNew: true });
+          loadReservations({ notifyNew: true });
+        }, 8000);
       }
       if (!state.stopRealtime) {
         state.stopRealtime = subscribeOrdersRealtime(
@@ -1313,7 +1697,20 @@
               renderOrders();
             }
           },
-          () => loadOrders({ notifyNew: false })
+          () => {
+            loadOrders({ notifyNew: false });
+            loadReservations({ notifyNew: false });
+          },
+          (newRes) => {
+            if (!state.knownResIds.has(newRes.id)) {
+              state.knownResIds.add(newRes.id);
+              state.reservations.unshift(newRes);
+              state.resMode = 'supabase';
+              triggerNewReservationNotification(newRes);
+              renderReservations();
+            }
+          },
+          state.resMode === 'supabase'
         );
       }
     }
