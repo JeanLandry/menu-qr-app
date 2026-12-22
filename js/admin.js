@@ -64,9 +64,17 @@
 
   const LOCAL_AUTH_KEY = 'mqr_pdv_admin_auth_v1';
   const PIN_HASH_KEY = 'mqr_pdv_admin_pin_hash_v1';
+  const DELETE_PIN_HASH_KEY = 'mqr_pdv_delete_pin_hash_v1';
+  const DELETE_AUDIT_KEY = 'mqr_pdv_delete_audit_v1';
   const NOTIF_MUTE_KEY = 'mqr_pdv_admin_notif_on_v1';
   const DAILY_GOAL_KEY = 'mqr_pdv_daily_goal_fcfa_v1';
   const BASE_TITLE = 'Espace privé /admin — Petit Dakar - Vridi';
+
+  const pinGate = {
+    pendingAction: null,
+    attempts: 0,
+    lockedUntil: 0,
+  };
 
   const state = {
     mode: 'local', // 'supabase' | 'local'
@@ -1268,30 +1276,46 @@
     });
 
     grid.querySelectorAll('[data-cancel]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        try {
-          if (state.mode === 'supabase') {
-            await updateOrderStatusRemote(btn.dataset.cancel, 'annulee');
-          } else {
-            updateOrderStatus(btn.dataset.cancel, 'annulee');
-          }
-          showToast('Commande annulée');
-          await loadOrders();
-        } catch (err) {
-          showToast(err.message);
-        }
+      btn.addEventListener('click', () => {
+        const order = state.orders.find((o) => String(o.id) === String(btn.dataset.cancel));
+        const label = order
+          ? `Commande #${order.numero_commande} (${formatFCFA(order.total_fcfa)})`
+          : 'cette commande';
+        requireDeletePin({
+          title: 'Annuler la commande',
+          summary: `Saisissez le code patronne pour annuler ${label}.`,
+          confirmLabel: 'Annuler la commande',
+          onConfirm: async () => {
+            if (state.mode === 'supabase') {
+              await updateOrderStatusRemote(btn.dataset.cancel, 'annulee');
+            } else {
+              updateOrderStatus(btn.dataset.cancel, 'annulee');
+            }
+            logDeleteAudit('Annulation', label);
+            showToast('Commande annulée');
+            await loadOrders();
+          },
+        });
       });
     });
 
     grid.querySelectorAll('[data-del-order]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        try {
-          await deleteOrderRemote(btn.dataset.delOrder);
-          showToast('Commande supprimée');
-          await loadOrders();
-        } catch (err) {
-          showToast(err.message);
-        }
+      btn.addEventListener('click', () => {
+        const order = state.orders.find((o) => String(o.id) === String(btn.dataset.delOrder));
+        const label = order
+          ? `Commande #${order.numero_commande} (${formatFCFA(order.total_fcfa)})`
+          : 'cette commande';
+        requireDeletePin({
+          title: 'Supprimer la commande',
+          summary: `Action définitive : saisissez le code patronne pour supprimer ${label}.`,
+          confirmLabel: 'Supprimer',
+          onConfirm: async () => {
+            await deleteOrderRemote(btn.dataset.delOrder);
+            logDeleteAudit('Suppression', label);
+            showToast('Commande supprimée');
+            await loadOrders();
+          },
+        });
       });
     });
   }
@@ -1480,14 +1504,22 @@
     });
 
     grid.querySelectorAll('[data-del-res]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        try {
-          await deleteReservationRemote(btn.dataset.delRes);
-          showToast('Réservation supprimée');
-          await loadReservations();
-        } catch (err) {
-          showToast(err.message);
-        }
+      btn.addEventListener('click', () => {
+        const res = (state.reservations || []).find((r) => String(r.id) === String(btn.dataset.delRes));
+        const label = res
+          ? `Réservation #${res.numero_reservation || ''} · ${res.client_nom}`
+          : 'cette réservation';
+        requireDeletePin({
+          title: 'Supprimer la réservation',
+          summary: `Action définitive : saisissez le code patronne pour supprimer ${label}.`,
+          confirmLabel: 'Supprimer',
+          onConfirm: async () => {
+            await deleteReservationRemote(btn.dataset.delRes);
+            logDeleteAudit('Suppression réservation', label);
+            showToast('Réservation supprimée');
+            await loadReservations();
+          },
+        });
       });
     });
   }
@@ -2090,10 +2122,21 @@
     $('btn-refresh-res').addEventListener('click', () => loadReservations());
     $('btn-clear-orders').addEventListener('click', () => {
       if (state.mode === 'supabase') return;
-      clearOrders();
-      showToast('Historique local effacé');
-      loadOrders();
+      requireDeletePin({
+        title: 'Effacer l’historique local',
+        summary: 'Action définitive : saisissez le code patronne pour effacer toutes les commandes locales.',
+        confirmLabel: 'Tout effacer',
+        onConfirm: () => {
+          clearOrders();
+          logDeleteAudit('Effacement local', 'Historique local complet');
+          showToast('Historique local effacé');
+          loadOrders();
+        },
+      });
     });
+
+    $('delete-pin-form-modal').addEventListener('submit', handleDeletePinModalSubmit);
+    $('delete-pin-form').addEventListener('submit', handleChangeDeletePinSubmit);
 
     $('admin-menu-search').addEventListener('input', (e) => {
       state.menuSearch = e.target.value;
@@ -2113,14 +2156,20 @@
     document.querySelectorAll('[data-close]').forEach((b) =>
       b.addEventListener('click', () => {
         const target = $(b.dataset.close);
-        if (target) target.classList.remove('open');
+        if (target) {
+          target.classList.remove('open');
+          if (b.dataset.close === 'delete-pin-modal') pinGate.pendingAction = null;
+        }
       })
     );
-    ['dish-modal', 'zreport-modal', 'ticket-modal'].forEach((id) => {
+    ['dish-modal', 'zreport-modal', 'ticket-modal', 'delete-pin-modal'].forEach((id) => {
       const m = $(id);
       if (m) {
         m.addEventListener('click', (e) => {
-          if (e.target === m) m.classList.remove('open');
+          if (e.target === m) {
+            m.classList.remove('open');
+            if (id === 'delete-pin-modal') pinGate.pendingAction = null;
+          }
         });
       }
     });
@@ -2200,6 +2249,7 @@
     renderMenuManager();
     fillSettingsForm();
     fillQrControls();
+    renderDeleteAudit();
     if (!dashboardBooted) {
       dashboardBooted = true;
       bindDashboardEvents();
@@ -2244,6 +2294,181 @@
         );
       }
     }
+  }
+
+  /* ---- Sécurité des suppressions & annulations (Code Patronne SHA-256) ---- */
+  function activeDeletePinHash() {
+    try {
+      return (
+        localStorage.getItem(DELETE_PIN_HASH_KEY) ||
+        localStorage.getItem(PIN_HASH_KEY) ||
+        window.APP_CONFIG.adminAuthHash
+      );
+    } catch {
+      return window.APP_CONFIG.adminAuthHash;
+    }
+  }
+
+  function getDeleteAudit() {
+    try {
+      const list = JSON.parse(localStorage.getItem(DELETE_AUDIT_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function logDeleteAudit(action, label) {
+    try {
+      const list = getDeleteAudit();
+      list.unshift({
+        at: new Date().toISOString(),
+        action: String(action || 'Action'),
+        label: String(label || ''),
+      });
+      localStorage.setItem(DELETE_AUDIT_KEY, JSON.stringify(list.slice(0, 30)));
+    } catch {
+      // ignorer si stockage bloqué
+    }
+    renderDeleteAudit();
+  }
+
+  function renderDeleteAudit() {
+    const el = $('delete-audit-list');
+    const badge = $('delete-pin-status-badge');
+    if (badge) {
+      let custom = false;
+      try { custom = Boolean(localStorage.getItem(DELETE_PIN_HASH_KEY)); } catch { /* ignore */ }
+      badge.textContent = custom ? 'Code personnalisé' : 'Code admin actif';
+    }
+    if (!el) return;
+    const list = getDeleteAudit();
+    if (!list.length) {
+      el.innerHTML = `<p class="breakdown-empty">Aucune suppression ou annulation enregistrée sur cet appareil.</p>`;
+      return;
+    }
+    el.innerHTML = list
+      .map(
+        (entry) => `
+        <div class="audit-row">
+          <div class="audit-row-main">
+            <strong>${escapeHtml(entry.action)}</strong> — ${escapeHtml(entry.label)}
+          </div>
+          <div class="audit-row-meta tabular">${formatDateShort(entry.at)} à ${formatTime(entry.at)}</div>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  function requireDeletePin({ title, summary, confirmLabel, onConfirm }) {
+    const modal = $('delete-pin-modal');
+    if (!modal) return;
+    pinGate.pendingAction = onConfirm;
+    $('delete-pin-title').textContent = title || 'Code de sécurité requis';
+    $('delete-pin-summary').textContent = summary || 'Saisissez le code secret pour confirmer cette action.';
+    $('btn-delete-pin-confirm').textContent = confirmLabel || 'Autoriser';
+    $('delete-pin-input').value = '';
+    $('delete-pin-error').classList.add('hidden');
+    modal.classList.add('open');
+    setTimeout(() => {
+      const inp = $('delete-pin-input');
+      if (inp) inp.focus();
+    }, 60);
+  }
+
+  async function handleDeletePinModalSubmit(e) {
+    e.preventDefault();
+    const errEl = $('delete-pin-error');
+    const btn = $('btn-delete-pin-confirm');
+    const inp = $('delete-pin-input');
+
+    const now = Date.now();
+    if (pinGate.lockedUntil > now) {
+      const secs = Math.ceil((pinGate.lockedUntil - now) / 1000);
+      showLockError('delete-pin-error', `Trop de tentatives. Patientez ${secs} s avant de réessayer.`);
+      return;
+    }
+
+    const entered = (inp.value || '').trim();
+    if (!entered) {
+      showLockError('delete-pin-error', 'Veuillez saisir le code secret.');
+      return;
+    }
+
+    errEl.classList.add('hidden');
+    btn.disabled = true;
+    const prevLabel = btn.textContent;
+    btn.textContent = 'Vérification…';
+
+    try {
+      const hashed = await hashPin(entered);
+      if (hashed !== activeDeletePinHash()) {
+        pinGate.attempts += 1;
+        inp.value = '';
+        if (pinGate.attempts >= 5) {
+          pinGate.lockedUntil = Date.now() + 30000;
+          pinGate.attempts = 0;
+          showLockError('delete-pin-error', '5 codes incorrects : verrouillé pendant 30 secondes.');
+        } else {
+          showLockError('delete-pin-error', `Code incorrect (${pinGate.attempts}/5).`);
+        }
+        inp.focus();
+        return;
+      }
+
+      pinGate.attempts = 0;
+      pinGate.lockedUntil = 0;
+      const action = pinGate.pendingAction;
+      pinGate.pendingAction = null;
+      $('delete-pin-modal').classList.remove('open');
+      inp.value = '';
+      if (typeof action === 'function') {
+        await action();
+      }
+    } catch (err) {
+      showToast((err && err.message) || 'Action impossible.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prevLabel;
+    }
+  }
+
+  async function handleChangeDeletePinSubmit(e) {
+    e.preventDefault();
+    const errEl = $('sec-pin-error');
+    errEl.classList.add('hidden');
+
+    const currentPin = ($('sec-current-pin').value || '').trim();
+    const nextPin = ($('sec-new-pin').value || '').trim();
+    const confirmPin = ($('sec-confirm-pin').value || '').trim();
+
+    if ((await hashPin(currentPin)) !== activeDeletePinHash()) {
+      showLockError('sec-pin-error', 'Le code actuel est incorrect.');
+      $('sec-current-pin').focus();
+      return;
+    }
+    if (nextPin.length < 4 || nextPin.length > 12) {
+      showLockError('sec-pin-error', 'Le nouveau code doit contenir entre 4 et 12 caractères.');
+      $('sec-new-pin').focus();
+      return;
+    }
+    if (nextPin !== confirmPin) {
+      showLockError('sec-pin-error', 'La confirmation ne correspond pas au nouveau code.');
+      $('sec-confirm-pin').focus();
+      return;
+    }
+
+    const nextHash = await hashPin(nextPin);
+    try {
+      localStorage.setItem(DELETE_PIN_HASH_KEY, nextHash);
+    } catch {
+      showLockError('sec-pin-error', 'Stockage local bloqué sur cet appareil.');
+      return;
+    }
+    $('delete-pin-form').reset();
+    renderDeleteAudit();
+    showToast('Nouveau code de suppression enregistré !');
   }
 
   async function hashPin(pin) {

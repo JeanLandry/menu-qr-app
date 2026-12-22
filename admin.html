@@ -499,6 +499,46 @@
           </div>
         </form>
       </div>
+
+      <div class="admin-panel" style="margin-top:16px;">
+        <div class="qr-controls-head" style="margin-bottom:10px;">
+          <div>
+            <h2 class="section-title" style="font-size:18px;">Sécurité des suppressions</h2>
+            <p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">
+              Un code secret est obligatoire pour <strong>supprimer</strong>, <strong>annuler</strong> une commande ou <strong>effacer</strong> l’historique afin d’empêcher les suppressions par les employés.
+            </p>
+          </div>
+          <span id="delete-pin-status-badge" class="status-pill status-confirmee">Protégé</span>
+        </div>
+
+        <form id="delete-pin-form" class="settings-form" autocomplete="off">
+          <label class="field-label" for="sec-current-pin">
+            Code actuel
+            <input id="sec-current-pin" type="password" inputmode="numeric" class="field-input" placeholder="Code actuel" required />
+          </label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <label class="field-label" for="sec-new-pin">
+              Nouveau code (4 à 12 chiffres)
+              <input id="sec-new-pin" type="password" inputmode="numeric" minlength="4" maxlength="12" class="field-input" placeholder="Ex : 2580" required />
+            </label>
+            <label class="field-label" for="sec-confirm-pin">
+              Confirmer le nouveau code
+              <input id="sec-confirm-pin" type="password" inputmode="numeric" minlength="4" maxlength="12" class="field-input" placeholder="Répéter le code" required />
+            </label>
+          </div>
+          <p id="sec-pin-error" class="lock-error hidden" role="alert"></p>
+          <div>
+            <button type="submit" class="btn-status primary" style="flex:0 0 auto;padding:11px 20px;">
+              Enregistrer le nouveau code
+            </button>
+          </div>
+        </form>
+
+        <div class="audit-wrap">
+          <h3 class="dash-card-title" style="font-size:14.5px;margin-bottom:8px;">Journal des suppressions &amp; annulations</h3>
+          <div id="delete-audit-list" class="audit-list"></div>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -591,6 +631,39 @@
       <div class="modal-footer">
         <button id="btn-print-ticket" type="button" class="btn-status primary" style="width:100%;padding:12px 18px;font-size:14px;">
           Imprimer le ticket (80 mm)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Confirmation par Code Patronne (Suppression / Annulation) -->
+  <div id="delete-pin-modal" class="modal-backdrop print-hidden" role="dialog" aria-modal="true" aria-labelledby="delete-pin-title">
+    <div class="modal-sheet" style="max-width:420px;">
+      <div class="modal-header">
+        <h2 id="delete-pin-title" class="modal-title">Code de sécurité requis</h2>
+        <button type="button" class="btn-close" data-close="delete-pin-modal" aria-label="Fermer">×</button>
+      </div>
+      <form id="delete-pin-form-modal" class="modal-body" autocomplete="off" style="gap:12px;">
+        <div id="delete-pin-summary" class="pin-modal-summary">
+          Action protégée : saisissez le code patronne pour continuer.
+        </div>
+        <label class="field-label" for="delete-pin-input">
+          Code secret de suppression
+          <input
+            id="delete-pin-input"
+            type="password"
+            inputmode="numeric"
+            class="field-input pin-modal-input"
+            placeholder="••••"
+            required
+          />
+        </label>
+        <p id="delete-pin-error" class="lock-error hidden" role="alert"></p>
+      </form>
+      <div class="modal-footer" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" class="btn-secondary-full" data-close="delete-pin-modal">Annuler</button>
+        <button id="btn-delete-pin-confirm" type="submit" form="delete-pin-form-modal" class="btn-status danger" style="background:#991B1B;color:#FFFFFF;border-color:#991B1B;padding:11px 14px;">
+          Autoriser
         </button>
       </div>
     </div>
