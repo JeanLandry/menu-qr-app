@@ -24,6 +24,12 @@ window.APP_CONFIG = {
     couleur: '#C48A18',
     nb_tables: 20,
     publicUrl: 'https://menu-qr-app-jxw8.vercel.app',
+    wave_actif: true,
+    wave_numero: '+225 07 00 99 18 38',
+    wave_lien_marchand: '',
+    om_actif: true,
+    om_numero: '+225 07 00 99 18 38',
+    om_code_ussd: '',
   },
 
   accompagnementsOfferts: [
@@ -39,7 +45,7 @@ window.APP_CONFIG = {
     { id: 'cat-matin', nom: 'Assiettes du matin', groupe: 'Petit-Déjeuner · 7h–10h', ordre: 3 },
     { id: 'cat-salades', nom: 'Salades', groupe: 'Déjeuner - Dîner · Dès 11h', ordre: 4 },
     { id: 'cat-senegalais', nom: 'Spécialités Sénégalaises', groupe: 'Tchep rouge, blanc & super', ordre: 5 },
-    { id: 'cat-grillades', nom: 'Grillades', groupe: '1 accompagnement offert', ordre: 6 },
+    { id: 'cat-grillades', nom: 'Grillades', groupe: 'Grillées au charbon', ordre: 6 },
     { id: 'cat-demande', nom: 'Plats à la demande', groupe: 'Déjeuner - Dîner · Dès 11h', ordre: 7 },
     { id: 'cat-supplements', nom: 'Suppléments', groupe: 'Accompagnements', ordre: 8 },
     { id: 'cat-jus-sodas', nom: 'Jus, Eaux & Sodas', groupe: 'Boissons', ordre: 9 },
