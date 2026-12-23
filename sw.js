@@ -1,4 +1,4 @@
-/* Service Worker minimal pour activer l'installation PWA (Android / iOS)
+/* Service Worker minimal pour activer l'installation PWA (Android)
    sans jamais bloquer les prix, disponibilités ou commandes en direct. */
 const CACHE_NAME = 'petit-dakar-v1';
 

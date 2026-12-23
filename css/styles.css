@@ -3287,36 +3287,6 @@ a {
   margin-top: 2px;
 }
 
-.install-platform-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 5px;
-  border-radius: 12px;
-  background: var(--surface-muted);
-  border: 1px solid var(--border);
-}
-
-.install-platform-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 9px 10px;
-  border-radius: 9px;
-  border: none;
-  background: transparent;
-  color: var(--ink-secondary);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.install-platform-tab.active {
-  background: #141210;
-  color: #F5C95B;
-  box-shadow: 0 3px 10px rgba(20, 18, 16, 0.2);
-}
-
 .install-panel {
   display: flex;
   flex-direction: column;
@@ -3352,59 +3322,6 @@ a {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 9px 11px;
-}
-
-.ios-warn-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 11px;
-  background: #FEF3C7;
-  border: 1px solid #F59E0B;
-  color: #78350F;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.ios-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ios-step-card {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-.ios-step-num {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #141210;
-  color: #F5C95B;
-  font-size: 12.5px;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.ios-step-icon {
-  margin-left: auto;
-  color: #0284C7;
-  flex-shrink: 0;
 }
 
 
