@@ -1113,6 +1113,133 @@
     });
   }
 
+  /* ---- Installation de l'application (Android APK & iOS PWA) ---- */
+  let deferredInstallPrompt = null;
+
+  function detectInstallEnv() {
+    const ua = navigator.userAgent || '';
+    const isNativeApk = /PetitDakarApp\//i.test(ua);
+    const isStandalone =
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+    const isIos =
+      /iPad|iPhone|iPod/i.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isIosSafari =
+      isIos &&
+      /Safari/i.test(ua) &&
+      !/CriOS|FxiOS|EdgiOS|OPiOS|WhatsApp|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    return { isNativeApk, isStandalone, isIos, isIosSafari, isAndroid };
+  }
+
+  function setInstallOsTab(os) {
+    const activeOs = os === 'ios' ? 'ios' : 'android';
+    document.querySelectorAll('#install-platform-tabs [data-install-os]').forEach((btn) => {
+      const active = btn.dataset.installOs === activeOs;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    const pAndroid = $('install-panel-android');
+    const pIos = $('install-panel-ios');
+    if (pAndroid) pAndroid.classList.toggle('hidden', activeOs !== 'android');
+    if (pIos) pIos.classList.toggle('hidden', activeOs !== 'ios');
+  }
+
+  function initInstallUi() {
+    const env = detectInstallEnv();
+    const welcomeBtn = $('btn-welcome-install');
+    const headerBtn = $('btn-header-install');
+    const welcomeLabel = $('welcome-install-label');
+    const pwaBtn = $('btn-pwa-install-android');
+    const iosWarn = $('ios-non-safari-warn');
+    const copyLinkBtn = $('btn-copy-app-link');
+
+    if (env.isNativeApk || env.isStandalone) {
+      if (welcomeBtn) welcomeBtn.classList.add('hidden');
+      if (headerBtn) headerBtn.classList.add('hidden');
+      return;
+    }
+
+    if (welcomeLabel) {
+      if (env.isIos) welcomeLabel.textContent = 'Installer l’app sur iPhone / iPad';
+      else if (env.isAndroid) welcomeLabel.textContent = 'Installer l’app Android (APK)';
+      else welcomeLabel.textContent = 'Installer l’app (Android / iOS)';
+    }
+
+    if (iosWarn) {
+      iosWarn.classList.toggle('hidden', !(env.isIos && !env.isIosSafari));
+    }
+
+    const openInstall = () => {
+      setInstallOsTab(env.isIos ? 'ios' : 'android');
+      if (pwaBtn) pwaBtn.classList.toggle('hidden', !deferredInstallPrompt);
+      openModal('install-modal');
+    };
+
+    if (welcomeBtn) welcomeBtn.addEventListener('click', openInstall);
+    if (headerBtn) headerBtn.addEventListener('click', openInstall);
+
+    document.querySelectorAll('#install-platform-tabs [data-install-os]').forEach((btn) => {
+      btn.addEventListener('click', () => setInstallOsTab(btn.dataset.installOs));
+    });
+
+    const apkBtn = $('btn-download-apk');
+    if (apkBtn) {
+      apkBtn.addEventListener('click', () => {
+        showToast('Téléchargement de petit-dakar-vridi.apk lancé…');
+      });
+    }
+
+    if (pwaBtn) {
+      pwaBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        try {
+          const choice = await deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            closeModal('install-modal');
+            showToast('Installation lancée !');
+          }
+        } catch {
+          // ignore
+        }
+        deferredInstallPrompt = null;
+        pwaBtn.classList.add('hidden');
+      });
+    }
+
+    if (copyLinkBtn) {
+      copyLinkBtn.addEventListener('click', async () => {
+        const url = window.location.origin + '/';
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast('Lien copié ! Ouvrez-le dans Safari.');
+        } catch {
+          showToast(url);
+        }
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (pwaBtn) pwaBtn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (welcomeBtn) welcomeBtn.classList.add('hidden');
+      if (headerBtn) headerBtn.classList.add('hidden');
+      closeModal('install-modal');
+      showToast('Petit Dakar - Vridi est installé !');
+    });
+
+    if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol)) {
+      navigator.serviceWorker.register('/sw.js').catch(() => { /* ignore */ });
+    }
+  }
+
   seedDemoOrderIfEmpty();
   state.tableNum = parseTableFromUrl();
   // Si un QR Code de table a été scanné, on privilégie le mode Sur place
@@ -1127,6 +1254,7 @@
   renderCartBar();
   renderReorderBanner();
   bindEvents();
+  initInstallUi();
 
   // Afficher le formulaire d'accueil (Sur place / À emporter / Réserver) à chaque ouverture
   const alreadyWelcomed = (() => {

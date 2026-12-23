@@ -6,6 +6,12 @@
   <title>Petit Dakar - Vridi — Menu QR & Commande WhatsApp</title>
   <meta name="description" content="Petit Dakar - Vridi : Saveurs d'ici et d'ailleurs. Petit-déjeuner, Tchep, Yassa, Grillades et Boissons. Commandez depuis votre table sur WhatsApp." />
   <meta name="theme-color" content="#141210" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Petit Dakar" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23141210'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-size='26' font-weight='700' fill='%23D49A1A'%3EPD%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -135,6 +141,15 @@
           Accéder au menu
         </button>
       </form>
+
+      <button id="btn-welcome-install" type="button" class="welcome-install-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span id="welcome-install-label">Installer l’app (Android / iOS)</span>
+      </button>
     </div>
   </section>
 
@@ -181,6 +196,21 @@
         </div>
 
         <div class="header-actions">
+          <button
+            id="btn-header-install"
+            type="button"
+            class="install-header-btn"
+            title="Installer l’application Android ou iOS"
+            aria-label="Installer l’application"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>App</span>
+          </button>
+
           <button
             id="btn-table-badge"
             type="button"
@@ -361,6 +391,98 @@
           Le numéro de table est détecté automatiquement depuis le QR Code (<code>?table=X</code>). Vous pouvez aussi le modifier ici.
         </p>
         <div id="table-picker-grid" class="table-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Installation de l'application (Android APK & iOS) -->
+  <div id="install-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="install-modal-title" class="modal-title">Installer l’application</h2>
+        <button type="button" class="btn-close" data-close="install-modal" aria-label="Fermer">×</button>
+      </div>
+      <div class="modal-body" style="gap:14px;">
+        <div class="install-hero">
+          <img src="/assets/icons/icon-192.png" alt="Icône Petit Dakar - Vridi" class="install-hero-icon" />
+          <div>
+            <div class="install-hero-title">Petit Dakar - Vridi</div>
+            <div class="install-hero-sub">Accès instantané au menu, commandes à emporter et réservations depuis votre écran d’accueil.</div>
+          </div>
+        </div>
+
+        <div id="install-platform-tabs" class="install-platform-tabs" role="tablist" aria-label="Choisir votre téléphone">
+          <button type="button" class="install-platform-tab active" data-install-os="android" role="tab" aria-selected="true">
+            Android (APK)
+          </button>
+          <button type="button" class="install-platform-tab" data-install-os="ios" role="tab" aria-selected="false">
+            iPhone / iPad (iOS)
+          </button>
+        </div>
+
+        <!-- Panneau Android : Téléchargement direct APK + option Web App rapide -->
+        <div id="install-panel-android" class="install-panel">
+          <a
+            id="btn-download-apk"
+            href="/downloads/petit-dakar-vridi.apk"
+            download="petit-dakar-vridi.apk"
+            class="install-apk-btn"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Télécharger l’APK Android (98 Ko)
+          </a>
+
+          <button id="btn-pwa-install-android" type="button" class="btn-secondary-full hidden">
+            Installation rapide (sans téléchargement APK)
+          </button>
+
+          <p class="install-tip">
+            <strong>Astuce Android :</strong> après le téléchargement, ouvrez le fichier <code>petit-dakar-vridi.apk</code>. Si Android demande une autorisation, activez <em>« Autoriser cette source »</em> puis touchez <strong>Installer</strong>.
+          </p>
+        </div>
+
+        <!-- Panneau iPhone / iPad (iOS) : Guide illustré Ajouter à l'écran d'accueil -->
+        <div id="install-panel-ios" class="install-panel hidden">
+          <div id="ios-non-safari-warn" class="ios-warn-box hidden">
+            <span>Sur iPhone/iPad, ouvrez ce lien dans <strong>Safari</strong> pour installer l’application sur votre écran d’accueil.</span>
+            <button id="btn-copy-app-link" type="button" class="qr-card-btn" style="align-self:flex-start;">
+              Copier le lien
+            </button>
+          </div>
+
+          <ol class="ios-steps">
+            <li class="ios-step-card">
+              <span class="ios-step-num">1</span>
+              <span>Touchez le bouton <strong>Partager</strong> en bas (ou en haut) de Safari.</span>
+              <svg class="ios-step-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                <polyline points="16 6 12 2 8 6"></polyline>
+                <line x1="12" y1="2" x2="12" y2="15"></line>
+              </svg>
+            </li>
+            <li class="ios-step-card">
+              <span class="ios-step-num">2</span>
+              <span>Faites défiler puis touchez <strong>« Sur l’écran d’accueil »</strong>.</span>
+              <svg class="ios-step-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="4" ry="4"></rect>
+                <line x1="12" y1="8" x2="12" y2="16"></line>
+                <line x1="8" y1="12" x2="16" y2="12"></line>
+              </svg>
+            </li>
+            <li class="ios-step-card">
+              <span class="ios-step-num">3</span>
+              <span>Touchez <strong>« Ajouter »</strong> en haut à droite. L’icône <strong>PD</strong> apparaît !</span>
+            </li>
+          </ol>
+
+          <p class="install-tip">
+            Apple ne permet pas l’installation directe de fichiers externes depuis le web : l’ajout depuis Safari installe la vraie application plein écran Petit Dakar - Vridi.
+          </p>
+        </div>
       </div>
     </div>
   </div>
