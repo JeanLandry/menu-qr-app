@@ -1,6 +1,19 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        { "type": "host", "value": "menu-qr-app-jxw8.vercel.app" }
+      ],
+      "missing": [
+        { "type": "header", "key": "user-agent", "value": ".*PetitDakarApp.*" }
+      ],
+      "destination": "https://www.petitdakar.app/:path*",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/admin", "destination": "/admin" },
     { "source": "/m/:slug/:table", "destination": "/" },

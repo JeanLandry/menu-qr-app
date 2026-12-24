@@ -104,8 +104,10 @@
     pollTimer: null,
     stopRealtime: null,
     qr: {
-      baseUrl: /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(window.location.origin)
-        ? (getRestaurant().publicUrl || 'https://www.petitdakar.app')
+      baseUrl: /^https?:\/\/(localhost|127\.0\.0\.1|menu-qr-app-jxw8\.vercel\.app)(:|\/|$)/i.test(window.location.origin)
+        ? ((getRestaurant().publicUrl && !/menu-qr-app-jxw8\.vercel\.app/i.test(getRestaurant().publicUrl))
+            ? getRestaurant().publicUrl
+            : 'https://www.petitdakar.app')
         : window.location.origin,
       cardType: 'tables', // 'tables' | 'flyer'
       photo: 'trio',      // 'trio' | '/assets/images/...' | 'none'
