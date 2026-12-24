@@ -323,7 +323,7 @@ VALUES (
   'Petit-déj 7h–10h · Déj & Dîner dès 11h',
   '#C48A18',
   20,
-  'https://menu-qr-app-jxw8.vercel.app',
+  'https://www.petitdakar.app',
   true
 )
 ON CONFLICT (id) DO UPDATE SET

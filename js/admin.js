@@ -105,7 +105,7 @@
     stopRealtime: null,
     qr: {
       baseUrl: /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(window.location.origin)
-        ? (getRestaurant().publicUrl || 'https://menu-qr-app-jxw8.vercel.app')
+        ? (getRestaurant().publicUrl || 'https://www.petitdakar.app')
         : window.location.origin,
       cardType: 'tables', // 'tables' | 'flyer'
       photo: 'trio',      // 'trio' | '/assets/images/...' | 'none'
@@ -2099,7 +2099,7 @@
     const initials = getInitials(state.restaurant.nom);
     const rawBase = (state.qr.baseUrl || window.location.origin).trim();
     const validBase = sanitizeHttpBaseUrl(rawBase, '');
-    const base = validBase || sanitizeHttpBaseUrl(window.location.origin, 'https://menu-qr-app-jxw8.vercel.app');
+    const base = validBase || sanitizeHttpBaseUrl(window.location.origin, 'https://www.petitdakar.app');
     const isInvalidBase = Boolean(rawBase && !validBase);
     const isFlyer = state.qr.cardType === 'flyer';
     const from = Math.max(1, Math.min(200, Math.min(state.qr.start, state.qr.end)));
@@ -2150,11 +2150,11 @@
       if (isInvalidBase) {
         alertEl.classList.remove('is-ok');
         alertEl.innerHTML =
-          '<strong>URL invalide :</strong> utilisez uniquement une adresse <code>https://</code> valide (ex. <code>https://menu-qr-app-jxw8.vercel.app</code>). Repli automatique sécurisé appliqué.';
+          '<strong>URL invalide :</strong> utilisez uniquement une adresse <code>https://</code> valide (ex. <code>https://www.petitdakar.app</code>). Repli automatique sécurisé appliqué.';
       } else if (isLocal) {
         alertEl.classList.remove('is-ok');
         alertEl.innerHTML =
-          '<strong>Attention :</strong> URL locale. Saisissez votre URL publique Vercel (<code>https://menu-qr-app-jxw8.vercel.app</code>) avant d’imprimer.';
+          '<strong>Attention :</strong> URL locale. Saisissez votre URL publique Vercel (<code>https://www.petitdakar.app</code>) avant d’imprimer.';
       } else {
         alertEl.classList.add('is-ok');
         alertEl.innerHTML = isFlyer
