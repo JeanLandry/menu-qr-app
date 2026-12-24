@@ -3,14 +3,25 @@
   "trailingSlash": false,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [
         { "type": "host", "value": "menu-qr-app-jxw8.vercel.app" }
       ],
       "missing": [
         { "type": "header", "key": "user-agent", "value": ".*PetitDakarApp.*" }
       ],
-      "destination": "https://www.petitdakar.app/:path*",
+      "destination": "https://www.petitdakar.app/",
+      "permanent": false
+    },
+    {
+      "source": "/:path+",
+      "has": [
+        { "type": "host", "value": "menu-qr-app-jxw8.vercel.app" }
+      ],
+      "missing": [
+        { "type": "header", "key": "user-agent", "value": ".*PetitDakarApp.*" }
+      ],
+      "destination": "https://www.petitdakar.app/:path+",
       "permanent": false
     }
   ],
