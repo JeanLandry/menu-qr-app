@@ -22,8 +22,6 @@ self.addEventListener('fetch', (event) => {
   // Ne jamais mettre en cache les appels API Supabase ni les téléchargements APK/EXE
   if (url.origin !== self.location.origin || url.pathname.startsWith('/downloads/')) return;
   event.respondWith(
-    fetch(req)
-      .then((res) => res)
-      .catch(() => caches.match(req))
+    fetch(req).catch(async () => (await caches.match(req)) || new Response('Hors ligne', { status: 503, statusText: 'Offline' }))
   );
 });

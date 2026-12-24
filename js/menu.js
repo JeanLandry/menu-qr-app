@@ -105,6 +105,8 @@
     phone: safeLsGet(CLIENT_PHONE_KEY, ''),
     pickupTime: safeLsGet(PICKUP_TIME_KEY, ''),
     activeCategory: 'all',
+    activeLot: 'all',
+    expandedLots: new Set(),
     searchQuery: '',
     selectedVariant: {}, // { [platId]: variantId }
     selectedSide: {},    // { [platId]: 'Alloco' | ... }
@@ -345,24 +347,140 @@
     }
   }
 
+  function getLotMetaForCategory(cat) {
+    const label = `${cat.groupe || ''} ${cat.nom || ''}`;
+    if (/petit[- ]?d[eé]j|sandwich|matin/i.test(label)) {
+      return { id: 'lot-petit-dej', nom: 'Petit-Déjeuner', subtitle: '7h–10h · Formules, sandwichs & assiettes', ordre: 1 };
+    }
+    if (/boisson|jus|soda|eau|chaud|bi[eè]re|vin/i.test(label)) {
+      return { id: 'lot-boissons', nom: 'Boissons', subtitle: 'Jus frais, eaux, sodas, chaudes, bières & vins', ordre: 99 };
+    }
+    return {
+      id: `lot-${cat.id}`,
+      nom: cat.nom,
+      subtitle: cat.groupe || '',
+      ordre: Number(cat.ordre) || 50,
+    };
+  }
+
+  function buildMenuLots() {
+    const categories = getCategories();
+    const map = new Map();
+    categories.forEach((cat) => {
+      const meta = getLotMetaForCategory(cat);
+      if (!map.has(meta.id)) {
+        map.set(meta.id, { ...meta, categories: [] });
+      }
+      map.get(meta.id).categories.push(cat);
+    });
+    return Array.from(map.values()).sort((a, b) => a.ordre - b.ordre);
+  }
+
+  function getCartQtyForCategoryIds(catIds) {
+    let total = 0;
+    Object.values(state.cart).forEach((entry) => {
+      if (!entry || entry.quantite <= 0) return;
+      const dish = state.plats.find((p) => p.id === entry.platId);
+      if (dish && dish.disponible && catIds.has(dish.categorie_id)) {
+        total += entry.quantite;
+      }
+    });
+    return total;
+  }
+
+  function renderDishCardHtml(dish, sidesList) {
+    const activeVar = getActiveVariant(dish);
+    const activeSide = getActiveSide(dish);
+    const displayPrice = activeVar ? activeVar.prix_fcfa : dish.prix_fcfa;
+    const currentKey = buildCartKey(dish.id, activeVar ? activeVar.id : null, activeSide);
+    const qty = dish.disponible && state.cart[currentKey] ? state.cart[currentKey].quantite : 0;
+
+    const variantsHtml = dish.variantes
+      ? `<div class="variant-row" role="group" aria-label="Format pour ${escapeHtml(dish.nom)}">
+          ${dish.variantes
+            .map(
+              (v) =>
+                `<button type="button" class="variant-pill tabular ${activeVar && v.id === activeVar.id ? 'active' : ''}" data-var-plat="${dish.id}" data-var-id="${v.id}">${escapeHtml(v.label)} · ${formatFCFA(v.prix_fcfa).replace(' FCFA', '')}</button>`
+            )
+            .join('')}
+        </div>`
+      : '';
+
+    const sideHtml = dish.accompagnementOffert && dish.disponible
+      ? `<label class="side-row">
+          <span>Accomp. offert :</span>
+          <select class="side-select" data-side-plat="${dish.id}">
+            ${sidesList
+              .map(
+                (s) =>
+                  `<option value="${escapeHtml(s)}" ${s === activeSide ? 'selected' : ''}>${escapeHtml(s)}</option>`
+              )
+              .join('')}
+          </select>
+        </label>`
+      : '';
+
+    const actionHtml = !dish.disponible
+      ? `<button type="button" class="btn-add" disabled>Épuisé</button>`
+      : qty === 0
+      ? `<button type="button" class="btn-add" data-add="${dish.id}">+ Ajouter</button>`
+      : `<div class="stepper" role="group" aria-label="Quantité pour ${escapeHtml(dish.nom)}">
+           <button type="button" data-dec-key="${escapeHtml(currentKey)}" aria-label="Retirer">−</button>
+           <span class="tabular">${qty}</span>
+           <button type="button" data-inc-key="${escapeHtml(currentKey)}" aria-label="Ajouter">+</button>
+         </div>`;
+
+    return `
+      <article class="dish-card ${dish.disponible ? '' : 'unavailable'}">
+        <div class="dish-photo">
+          <img src="${escapeHtml(dish.photo_url)}" alt="${escapeHtml(dish.nom)}" loading="lazy" />
+          ${dish.badge && dish.disponible ? `<span class="dish-tag">${escapeHtml(dish.badge)}</span>` : ''}
+          ${!dish.disponible ? `<span class="dish-tag">Indisponible</span>` : ''}
+        </div>
+        <div class="dish-body">
+          <div>
+            <h3 class="dish-name">${escapeHtml(dish.nom)}</h3>
+            <p class="dish-desc">${escapeHtml(dish.description || '')}</p>
+            ${variantsHtml}
+            ${sideHtml}
+          </div>
+          <div class="dish-footer">
+            <span class="dish-price tabular">${formatFCFA(displayPrice)}</span>
+            ${actionHtml}
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
   function renderCategories() {
     const nav = $('category-filters');
-    const categories = getCategories();
-    const allChip = `<button type="button" class="cat-chip ${state.activeCategory === 'all' ? 'active' : ''}" data-cat="all">Tout</button>`;
-    const catChips = categories
+    const lots = buildMenuLots();
+    const allChip = `<button type="button" class="cat-chip ${state.activeLot === 'all' ? 'active' : ''}" data-lot-chip="all">Tout</button>`;
+    const lotChips = lots
       .map(
-        (cat) =>
-          `<button type="button" class="cat-chip ${state.activeCategory === cat.id ? 'active' : ''}" data-cat="${cat.id}">${escapeHtml(cat.nom)}</button>`
+        (lot) =>
+          `<button type="button" class="cat-chip ${state.activeLot === lot.id ? 'active' : ''}" data-lot-chip="${lot.id}">${escapeHtml(lot.nom)}</button>`
       )
       .join('');
-    nav.innerHTML = allChip + catChips;
+    nav.innerHTML = allChip + lotChips;
 
-    nav.querySelectorAll('[data-cat]').forEach((btn) => {
+    nav.querySelectorAll('[data-lot-chip]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.activeCategory = btn.dataset.cat;
+        const picked = btn.dataset.lotChip;
+        state.activeLot = picked;
+        if (picked !== 'all') {
+          state.expandedLots.add(picked);
+        }
         renderCategories();
         renderMenu();
         btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        if (picked !== 'all') {
+          setTimeout(() => {
+            const target = document.getElementById(`acc-${picked}`);
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 40);
+        }
       });
     });
   }
@@ -371,113 +489,127 @@
     const container = $('menu-content');
     const query = state.searchQuery.trim().toLowerCase();
     const sidesList = window.APP_CONFIG.accompagnementsOfferts || [];
+    const allLots = buildMenuLots();
 
-    const filteredCategories = getCategories().filter(
-      (c) => state.activeCategory === 'all' || c.id === state.activeCategory
-    );
+    const lotsData = allLots
+      .filter((lot) => state.activeLot === 'all' || lot.id === state.activeLot)
+      .map((lot) => {
+        const subGroups = lot.categories
+          .map((cat) => {
+            const dishes = state.plats.filter((p) => {
+              if (p.categorie_id !== cat.id) return false;
+              if (!query) return true;
+              return (
+                p.nom.toLowerCase().includes(query) ||
+                (p.description || '').toLowerCase().includes(query) ||
+                cat.nom.toLowerCase().includes(query) ||
+                lot.nom.toLowerCase().includes(query)
+              );
+            });
+            return { cat, dishes };
+          })
+          .filter((g) => g.dishes.length > 0);
+        const totalDishes = subGroups.reduce((s, g) => s + g.dishes.length, 0);
+        const catIds = new Set(lot.categories.map((c) => c.id));
+        const inCartQty = getCartQtyForCategoryIds(catIds);
+        return { lot, subGroups, totalDishes, inCartQty };
+      })
+      .filter((entry) => entry.totalDishes > 0);
 
-    const sectionsHtml = filteredCategories
-      .map((cat) => {
-        const dishes = state.plats.filter((p) => {
-          if (p.categorie_id !== cat.id) return false;
-          if (!query) return true;
-          return (
-            p.nom.toLowerCase().includes(query) ||
-            (p.description || '').toLowerCase().includes(query) ||
-            cat.nom.toLowerCase().includes(query)
-          );
-        });
-        if (dishes.length === 0) return '';
+    if (lotsData.length === 0) {
+      container.innerHTML = `<div class="empty-state">
+         <p style="margin:0 0 8px;font-weight:700;color:var(--ink)">Aucun plat trouvé</p>
+         <p style="margin:0;font-size:13px">Essayez un autre mot-clé ou changez de catégorie.</p>
+       </div>`;
+      return;
+    }
 
-        const cardsHtml = dishes
-          .map((dish) => {
-            const activeVar = getActiveVariant(dish);
-            const activeSide = getActiveSide(dish);
-            const displayPrice = activeVar ? activeVar.prix_fcfa : dish.prix_fcfa;
-            const currentKey = buildCartKey(dish.id, activeVar ? activeVar.id : null, activeSide);
-            const qty = dish.disponible && state.cart[currentKey] ? state.cart[currentKey].quantite : 0;
+    const totalVisibleDishes = lotsData.reduce((s, e) => s + e.totalDishes, 0);
+    const allExpanded = lotsData.every((e) => state.expandedLots.has(e.lot.id));
 
-            const variantsHtml = dish.variantes
-              ? `<div class="variant-row" role="group" aria-label="Format pour ${escapeHtml(dish.nom)}">
-                  ${dish.variantes
-                    .map(
-                      (v) =>
-                        `<button type="button" class="variant-pill tabular ${activeVar && v.id === activeVar.id ? 'active' : ''}" data-var-plat="${dish.id}" data-var-id="${v.id}">${escapeHtml(v.label)} · ${formatFCFA(v.prix_fcfa).replace(' FCFA', '')}</button>`
-                    )
-                    .join('')}
-                </div>`
+    const toolbarHtml = !query && lotsData.length > 1
+      ? `<div class="lots-toolbar">
+           <span class="lots-toolbar-count tabular">${lotsData.length} catégories · ${totalVisibleDishes} plats</span>
+           <button id="btn-toggle-all-lots" type="button" class="lots-toggle-all">${allExpanded ? 'Tout fermer' : 'Tout ouvrir'}</button>
+         </div>`
+      : '';
+
+    const sectionsHtml = lotsData
+      .map(({ lot, subGroups, totalDishes, inCartQty }) => {
+        const isOpen = Boolean(query) || state.activeLot !== 'all' || state.expandedLots.has(lot.id);
+
+        const bodyHtml = subGroups
+          .map(({ cat, dishes }) => {
+            const subHead = subGroups.length > 1
+              ? `<h3 class="lot-subhead">${escapeHtml(cat.nom)} <span class="tabular">(${dishes.length})</span></h3>`
               : '';
-
-            const sideHtml = dish.accompagnementOffert && dish.disponible
-              ? `<label class="side-row">
-                  <span>Accomp. offert :</span>
-                  <select class="side-select" data-side-plat="${dish.id}">
-                    ${sidesList
-                      .map(
-                        (s) =>
-                          `<option value="${escapeHtml(s)}" ${s === activeSide ? 'selected' : ''}>${escapeHtml(s)}</option>`
-                      )
-                      .join('')}
-                  </select>
-                </label>`
-              : '';
-
-            const actionHtml = !dish.disponible
-              ? `<button type="button" class="btn-add" disabled>Épuisé</button>`
-              : qty === 0
-              ? `<button type="button" class="btn-add" data-add="${dish.id}">+ Ajouter</button>`
-              : `<div class="stepper" role="group" aria-label="Quantité pour ${escapeHtml(dish.nom)}">
-                   <button type="button" data-dec-key="${escapeHtml(currentKey)}" aria-label="Retirer">−</button>
-                   <span class="tabular">${qty}</span>
-                   <button type="button" data-inc-key="${escapeHtml(currentKey)}" aria-label="Ajouter">+</button>
-                 </div>`;
-
-            return `
-              <article class="dish-card ${dish.disponible ? '' : 'unavailable'}">
-                <div class="dish-photo">
-                  <img src="${escapeHtml(dish.photo_url)}" alt="${escapeHtml(dish.nom)}" loading="lazy" />
-                  ${dish.badge && dish.disponible ? `<span class="dish-tag">${escapeHtml(dish.badge)}</span>` : ''}
-                  ${!dish.disponible ? `<span class="dish-tag">Indisponible</span>` : ''}
-                </div>
-                <div class="dish-body">
-                  <div>
-                    <h3 class="dish-name">${escapeHtml(dish.nom)}</h3>
-                    <p class="dish-desc">${escapeHtml(dish.description || '')}</p>
-                    ${variantsHtml}
-                    ${sideHtml}
-                  </div>
-                  <div class="dish-footer">
-                    <span class="dish-price tabular">${formatFCFA(displayPrice)}</span>
-                    ${actionHtml}
-                  </div>
-                </div>
-              </article>
-            `;
+            const cardsHtml = dishes.map((d) => renderDishCardHtml(d, sidesList)).join('');
+            return `<div class="lot-subgroup">${subHead}<div class="dish-grid">${cardsHtml}</div></div>`;
           })
           .join('');
 
         return `
-          <section aria-labelledby="heading-${cat.id}">
-            <div class="section-heading">
-              <div>
-                <h2 id="heading-${cat.id}" class="section-title">${escapeHtml(cat.nom)}</h2>
-                ${cat.groupe ? `<p class="section-sub">${escapeHtml(cat.groupe)}</p>` : ''}
+          <section id="acc-${lot.id}" class="menu-lot ${isOpen ? 'is-open' : ''}" aria-labelledby="lot-btn-${lot.id}">
+            <button
+              id="lot-btn-${lot.id}"
+              type="button"
+              class="menu-lot-trigger"
+              data-toggle-lot="${lot.id}"
+              aria-expanded="${isOpen ? 'true' : 'false'}"
+              aria-controls="lot-panel-${lot.id}"
+            >
+              <div class="menu-lot-text">
+                <span class="menu-lot-title">${escapeHtml(lot.nom)}</span>
+                ${lot.subtitle ? `<span class="menu-lot-sub">${escapeHtml(lot.subtitle)}</span>` : ''}
               </div>
-              <span class="section-count tabular">${dishes.length} ${dishes.length > 1 ? 'plats' : 'plat'}</span>
+              <div class="menu-lot-meta">
+                ${inCartQty > 0 ? `<span class="menu-lot-cart-pill tabular">${inCartQty}</span>` : ''}
+                <span class="menu-lot-count tabular">${totalDishes} ${totalDishes > 1 ? 'plats' : 'plat'}</span>
+                <svg class="menu-lot-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+            </button>
+            <div id="lot-panel-${lot.id}" class="menu-lot-panel" ${isOpen ? '' : 'hidden'}>
+              ${bodyHtml}
             </div>
-            <div class="dish-grid">${cardsHtml}</div>
           </section>
         `;
       })
-      .filter(Boolean)
       .join('');
 
-    container.innerHTML =
-      sectionsHtml ||
-      `<div class="empty-state">
-         <p style="margin:0 0 8px;font-weight:700;color:var(--ink)">Aucun plat trouvé</p>
-         <p style="margin:0;font-size:13px">Essayez un autre mot-clé ou changez de catégorie.</p>
-       </div>`;
+    container.innerHTML = toolbarHtml + sectionsHtml;
+
+    const toggleAllBtn = $('btn-toggle-all-lots');
+    if (toggleAllBtn) {
+      toggleAllBtn.addEventListener('click', () => {
+        if (allExpanded) {
+          lotsData.forEach((e) => state.expandedLots.delete(e.lot.id));
+        } else {
+          lotsData.forEach((e) => state.expandedLots.add(e.lot.id));
+        }
+        renderMenu();
+      });
+    }
+
+    container.querySelectorAll('[data-toggle-lot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lotId = btn.dataset.toggleLot;
+        if (state.activeLot !== 'all') {
+          state.activeLot = 'all';
+          state.expandedLots.delete(lotId);
+          renderCategories();
+          renderMenu();
+          return;
+        }
+        if (state.expandedLots.has(lotId)) {
+          state.expandedLots.delete(lotId);
+        } else {
+          state.expandedLots.add(lotId);
+        }
+        renderMenu();
+      });
+    });
 
     container.querySelectorAll('[data-var-plat]').forEach((btn) =>
       btn.addEventListener('click', () => {
