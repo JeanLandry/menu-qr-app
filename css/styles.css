@@ -654,6 +654,15 @@ a {
   background: var(--whatsapp-hover);
 }
 
+@media (max-width: 420px) {
+  .cart-bar-inner { padding: 8px 10px; gap: 8px; }
+  .cart-summary { gap: 8px; }
+  .cart-count { min-width: 26px; height: 26px; font-size: 12px; padding: 0 6px; }
+  .cart-label { font-size: 11.5px; }
+  .cart-total { font-size: 14.5px; }
+  .btn-order { padding: 10px 12px; font-size: 13px; gap: 5px; }
+}
+
 .btn-order:active:not(:disabled) {
   transform: scale(0.97);
 }
@@ -3531,6 +3540,308 @@ a {
   font-weight: 600;
   color: var(--ink-muted);
 }
+
+/* ============================================================================
+   CARTES QR CODE LUXE NOIR & OR — PRÉSENTATION APPÉTISSANTE & IMPRESSION A4
+   ============================================================================ */
+
+.qr-card.is-luxury {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 2.5px solid #D49A1A;
+  border-radius: 18px;
+  background: #FFFDF8;
+  box-shadow: 0 12px 30px rgba(20, 18, 16, 0.12);
+}
+
+.qr-hero {
+  position: relative;
+  width: 100%;
+  height: 150px;
+  background: #141210;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.qr-sheet[data-layout="2x3"] .qr-hero {
+  height: 106px;
+}
+
+.qr-hero.is-minimal {
+  height: 92px;
+  background: radial-gradient(circle at top, #2D251B 0%, #141210 75%);
+}
+
+.qr-sheet[data-layout="2x3"] .qr-hero.is-minimal {
+  height: 70px;
+}
+
+.qr-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.qr-hero-trio {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+  gap: 2px;
+  background: #141210;
+}
+
+.qr-hero-trio img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.qr-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(20, 18, 16, 0.25) 0%, rgba(20, 18, 16, 0.55) 48%, rgba(20, 18, 16, 0.94) 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 10px 12px 12px;
+  text-align: center;
+  border-bottom: 3px solid #D49A1A;
+}
+
+.qr-hero-monogram {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #141210;
+  color: #F5C95B;
+  border: 1.5px solid #D49A1A;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.qr-sheet[data-layout="2x3"] .qr-hero-monogram {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+  border-radius: 8px;
+  margin-bottom: 2px;
+}
+
+.qr-hero-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.12;
+  color: #FFFFFF;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+.qr-sheet[data-layout="2x3"] .qr-hero-name {
+  font-size: 14.5px;
+}
+
+.qr-hero-sub {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #F5C95B;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+.qr-sheet[data-layout="2x3"] .qr-hero-sub {
+  font-size: 9px;
+}
+
+.qr-card-body {
+  width: 100%;
+  flex: 1;
+  padding: 12px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qr-sheet[data-layout="2x3"] .qr-card-body {
+  padding: 8px 10px 7px;
+  gap: 5px;
+}
+
+.qr-qr-frame {
+  position: relative;
+  padding: 6px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 2px solid #D49A1A;
+  box-shadow: 0 6px 18px rgba(20, 18, 16, 0.08);
+}
+
+.qr-card.is-luxury .qr-svg-box {
+  width: 162px;
+  height: 162px;
+  padding: 2px;
+  border: none;
+  border-radius: 8px;
+}
+
+.qr-sheet[data-layout="2x3"] .qr-card.is-luxury .qr-svg-box {
+  width: 112px;
+  height: 112px;
+  padding: 2px;
+}
+
+.qr-center-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #141210;
+  color: #F5C95B;
+  border: 2px solid #FFFFFF;
+  outline: 1.5px solid #D49A1A;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.qr-sheet[data-layout="2x3"] .qr-center-badge {
+  width: 22px;
+  height: 22px;
+  font-size: 8.5px;
+  border-radius: 6px;
+}
+
+.qr-table-pill.is-luxury {
+  background: #141210;
+  color: #F5C95B;
+  border: 1.5px solid #D49A1A;
+  padding: 5px 18px;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  border-radius: 999px;
+}
+
+.qr-sheet[data-layout="2x3"] .qr-table-pill.is-luxury {
+  padding: 3px 13px;
+  font-size: 11px;
+}
+
+.qr-cta-text {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #141210;
+  line-height: 1.25;
+}
+
+.qr-sheet[data-layout="2x3"] .qr-cta-text {
+  font-size: 10px;
+}
+
+.qr-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.qr-mini-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #78350F;
+  border: 1px solid rgba(212, 154, 26, 0.38);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.qr-sheet[data-layout="2x3"] .qr-mini-pill {
+  font-size: 8px;
+  padding: 1px 6px;
+}
+
+.qr-foot-strip {
+  width: 100%;
+  padding: 6px 10px;
+  background: #141210;
+  color: rgba(251, 248, 243, 0.85);
+  font-size: 10px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 2px solid #D49A1A;
+}
+
+.qr-foot-strip strong {
+  color: #F5C95B;
+}
+
+.qr-sheet[data-layout="2x3"] .qr-foot-strip {
+  font-size: 8.5px;
+  padding: 4px 6px;
+}
+
+.qr-card.is-luxury .qr-card-actions {
+  padding: 8px 10px;
+  background: #FBF8F3;
+  border-top: 1px solid var(--border);
+}
+
+.qr-card-btn.is-gold {
+  background: #141210;
+  color: #F5C95B;
+  border-color: #D49A1A;
+}
+
+.qr-card-btn.is-gold:hover {
+  background: #241F18;
+}
+
+@media print {
+  .qr-card.is-luxury {
+    border-radius: 12px !important;
+    box-shadow: none !important;
+  }
+  .qr-sheet[data-layout="2x2"] .qr-hero {
+    height: 44mm !important;
+  }
+  .qr-sheet[data-layout="2x2"] .qr-card.is-luxury .qr-svg-box {
+    width: 44mm !important;
+    height: 44mm !important;
+  }
+  .qr-sheet[data-layout="2x3"] .qr-hero {
+    height: 27mm !important;
+  }
+  .qr-sheet[data-layout="2x3"] .qr-card.is-luxury .qr-svg-box {
+    width: 28mm !important;
+    height: 28mm !important;
+  }
+}
+
 
 
 

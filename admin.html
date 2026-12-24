@@ -426,12 +426,21 @@
             <input id="qr-base-url" type="url" class="field-input" placeholder="https://menu-qr-app-jxw8.vercel.app" />
           </label>
           <label class="field-label">
-            De la table
-            <input id="qr-start" type="number" min="1" max="200" value="1" class="field-input tabular" />
+            Type de support
+            <select id="qr-card-type" class="field-input">
+              <option value="tables">Cartes par table (1 à N)</option>
+              <option value="flyer">Affiche vitrine / À emporter &amp; Réserver</option>
+            </select>
           </label>
           <label class="field-label">
-            À la table
-            <input id="qr-end" type="number" min="1" max="200" value="20" class="field-input tabular" />
+            Image de la carte
+            <select id="qr-photo" class="field-input">
+              <option value="trio">Trio gourmet (Tchep + Poulet + Brochettes)</option>
+              <option value="/assets/images/poulet.jpg">Poulet braisé &amp; alloco</option>
+              <option value="/assets/images/tchep.jpg">Tchep royal</option>
+              <option value="/assets/images/brochettes.jpg">Brochettes grillées</option>
+              <option value="none">Sans photo (minimaliste)</option>
+            </select>
           </label>
           <label class="field-label">
             Densité A4
@@ -440,12 +449,21 @@
               <option value="2x3">6 cartes / page (2×3)</option>
             </select>
           </label>
+          <label id="qr-range-start-wrap" class="field-label">
+            De la table
+            <input id="qr-start" type="number" min="1" max="200" value="1" class="field-input tabular" />
+          </label>
+          <label id="qr-range-end-wrap" class="field-label">
+            À la table
+            <input id="qr-end" type="number" min="1" max="200" value="20" class="field-input tabular" />
+          </label>
         </div>
 
         <div class="qr-controls-foot">
           <div class="qr-checks">
             <label class="qr-check"><input id="qr-cut-guides" type="checkbox" checked /> Traits de coupe</label>
-            <label class="qr-check"><input id="qr-show-url" type="checkbox" checked /> Afficher l’URL</label>
+            <label class="qr-check"><input id="qr-center-logo" type="checkbox" checked /> Logo PD au centre</label>
+            <label class="qr-check"><input id="qr-show-url" type="checkbox" /> Afficher l’URL</label>
             <label class="qr-check"><input id="qr-ec-high" type="checkbox" checked /> Correction H (30 %)</label>
           </div>
           <div id="qr-summary" class="qr-summary tabular"></div>
@@ -579,6 +597,23 @@
             <input id="dish-photo-file" type="file" accept="image/*" class="field-input" style="padding:7px;" />
           </label>
         </div>
+        <label class="field-label">
+          Choisir une photo du catalogue (rapide)
+          <select id="dish-photo-preset" class="field-input">
+            <option value="">— Choisir une image existante —</option>
+            <option value="/assets/images/tchep.jpg">Tchep royal</option>
+            <option value="/assets/images/poulet.jpg">Poulet braisé &amp; alloco</option>
+            <option value="/assets/images/brochettes.jpg">Brochettes grillées</option>
+            <option value="/assets/images/poisson-braise.jpg">Poisson braisé</option>
+            <option value="/assets/images/sole-braisee.jpg">Sole braisée</option>
+            <option value="/assets/images/yassa-poulet.jpg">Yassa poulet</option>
+            <option value="/assets/images/kedjenou.jpg">Kedjenou</option>
+            <option value="/assets/images/alloco.jpg">Alloco</option>
+            <option value="/assets/images/salade.jpg">Salade fraîche</option>
+            <option value="/assets/images/bissap.jpg">Jus de bissap</option>
+            <option value="/assets/images/jus-gingembre.jpg">Jus de gingembre</option>
+          </select>
+        </label>
         <label class="field-label">
           Ou URL de photo
           <input id="dish-photo-url" type="text" class="field-input" placeholder="/assets/images/tchep.jpg" />

@@ -104,11 +104,14 @@
       baseUrl: /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(window.location.origin)
         ? (getRestaurant().publicUrl || 'https://menu-qr-app-jxw8.vercel.app')
         : window.location.origin,
+      cardType: 'tables', // 'tables' | 'flyer'
+      photo: 'trio',      // 'trio' | '/assets/images/...' | 'none'
       start: 1,
       end: Math.min(20, Number(getRestaurant().nb_tables) || 20),
       layout: '2x2',
       cutGuides: true,
-      showUrl: true,
+      centerLogo: true,
+      showUrl: false,
       ecHigh: true,
     },
   };
@@ -1754,17 +1757,20 @@
     });
 
     $('admin-menu-list').querySelectorAll('[data-del-plat]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => {
         const plat = getPlats().find((p) => p.id === btn.dataset.delPlat);
         if (!plat) return;
-        if (!window.confirm(`Supprimer « ${plat.nom} » du menu ?`)) return;
-        try {
-          await deletePlatRemote(plat.id);
-          showToast('Plat supprimé');
-          renderMenuManager();
-        } catch (err) {
-          showToast(err.message);
-        }
+        requireDeletePin({
+          title: 'Supprimer le plat',
+          summary: `Action définitive : saisissez le code patronne pour supprimer « ${plat.nom} » du menu.`,
+          confirmLabel: 'Supprimer',
+          onConfirm: async () => {
+            await deletePlatRemote(plat.id);
+            logDeleteAudit('Suppression plat', plat.nom);
+            showToast('Plat supprimé');
+            renderMenuManager();
+          },
+        });
       });
     });
   }
@@ -1776,6 +1782,8 @@
       .join('');
 
     $('dish-photo-file').value = '';
+    const presetSel = $('dish-photo-preset');
+    if (presetSel) presetSel.value = '';
     if (platId) {
       const p = getPlats().find((x) => x.id === platId);
       if (!p) return;
@@ -1849,18 +1857,281 @@
     }
   }
 
-  /* ---- QR Codes imprimables ---- */
+  const QR_TRIO_IMAGES = [
+    '/assets/images/tchep.jpg',
+    '/assets/images/poulet.jpg',
+    '/assets/images/brochettes.jpg',
+  ];
+
+  function loadImgForCanvas(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  function drawCoverImage(ctx, img, x, y, w, h) {
+    if (!img) return;
+    const ir = img.width / img.height;
+    const tr = w / h;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (ir > tr) {
+      sw = img.height * tr;
+      sx = (img.width - sw) / 2;
+    } else {
+      sh = img.width / tr;
+      sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  async function downloadQrCardPng(cardData, filename) {
+    showToast('Génération de la carte PNG HD…');
+    const W = 900;
+    const H = 1260;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // Fond crème luxe
+    ctx.fillStyle = '#FFFDF8';
+    ctx.fillRect(0, 0, W, H);
+
+    // Bandeau photo appétissant en haut
+    const heroH = state.qr.photo === 'none' ? 270 : 410;
+    ctx.fillStyle = '#141210';
+    ctx.fillRect(0, 0, W, heroH);
+
+    if (state.qr.photo === 'trio') {
+      const imgs = await Promise.all(QR_TRIO_IMAGES.map(loadImgForCanvas));
+      const colW = (W - 8) / 3;
+      imgs.forEach((im, i) => {
+        drawCoverImage(ctx, im, i * (colW + 4), 0, colW, heroH);
+      });
+    } else if (state.qr.photo && state.qr.photo !== 'none') {
+      const im = await loadImgForCanvas(state.qr.photo);
+      drawCoverImage(ctx, im, 0, 0, W, heroH);
+    }
+
+    // Dégradé sombre pour lisibilité parfaite du nom
+    const grad = ctx.createLinearGradient(0, 0, 0, heroH);
+    grad.addColorStop(0, 'rgba(20,18,16,0.22)');
+    grad.addColorStop(0.5, 'rgba(20,18,16,0.52)');
+    grad.addColorStop(1, 'rgba(20,18,16,0.95)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, heroH);
+
+    // Filet doré sous le bandeau
+    ctx.fillStyle = '#D49A1A';
+    ctx.fillRect(0, heroH - 6, W, 6);
+
+    // Monogramme PD
+    const monoW = 86, monoH = 86;
+    drawRoundRect(ctx, (W - monoW) / 2, heroH - 225, monoW, monoH, 22);
+    ctx.fillStyle = '#141210';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#D49A1A';
+    ctx.stroke();
+    ctx.fillStyle = '#F5C95B';
+    ctx.font = 'bold 34px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cardData.initials, W / 2, heroH - 225 + monoH / 2 + 2);
+
+    // Nom & slogan de la boutique
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 54px Georgia, serif';
+    ctx.fillText(state.restaurant.nom || 'Petit Dakar - Vridi', W / 2, heroH - 92);
+
+    ctx.fillStyle = '#F5C95B';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(state.restaurant.sousTitre || "Saveurs d'ici et d'ailleurs · Vridi, Abidjan", W / 2, heroH - 42);
+
+    // Cadre doré du QR Code
+    const qrBox = 450;
+    const qrX = (W - qrBox) / 2;
+    const qrY = heroH + 58;
+    drawRoundRect(ctx, qrX - 18, qrY - 18, qrBox + 36, qrBox + 36, 28);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#D49A1A';
+    ctx.stroke();
+
+    const svgBlob = new Blob([cardData.svg], { type: 'image/svg+xml;charset=utf-8' });
+    const svgUrl = URL.createObjectURL(svgBlob);
+    const qrImg = await loadImgForCanvas(svgUrl);
+    if (qrImg) ctx.drawImage(qrImg, qrX, qrY, qrBox, qrBox);
+    URL.revokeObjectURL(svgUrl);
+
+    if (state.qr.centerLogo && state.qr.ecHigh) {
+      const b = 78;
+      drawRoundRect(ctx, (W - b) / 2, qrY + (qrBox - b) / 2, b, b, 18);
+      ctx.fillStyle = '#141210';
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#D49A1A';
+      ctx.stroke();
+      ctx.fillStyle = '#F5C95B';
+      ctx.font = 'bold 30px Georgia, serif';
+      ctx.fillText(cardData.initials, W / 2, qrY + qrBox / 2 + 2);
+    }
+
+    // Pastille Table N / Affiche
+    const pillText = cardData.pillLabel.toUpperCase();
+    ctx.font = 'bold 34px sans-serif';
+    const pillW = Math.min(W - 120, Math.max(290, ctx.measureText(pillText).width + 96));
+    const pillH = 74;
+    const pillY = qrY + qrBox + 52;
+    drawRoundRect(ctx, (W - pillW) / 2, pillY, pillW, pillH, 37);
+    ctx.fillStyle = '#141210';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#D49A1A';
+    ctx.stroke();
+    ctx.fillStyle = '#F5C95B';
+    ctx.fillText(pillText, W / 2, pillY + pillH / 2 + 2);
+
+    // Appel à l'action
+    ctx.fillStyle = '#141210';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText(cardData.ctaText, W / 2, pillY + pillH + 54);
+
+    // Petits badges services
+    const badges = ['SUR PLACE', 'À EMPORTER', 'RÉSERVER'];
+    const gap = 16;
+    ctx.font = 'bold 19px sans-serif';
+    const widths = badges.map((t) => ctx.measureText(t).width + 38);
+    const totalW = widths.reduce((a, b) => a + b, 0) + gap * (badges.length - 1);
+    let bx = (W - totalW) / 2;
+    const by = pillY + pillH + 88;
+    badges.forEach((t, i) => {
+      drawRoundRect(ctx, bx, by, widths[i], 42, 21);
+      ctx.fillStyle = '#FEF3C7';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#D49A1A';
+      ctx.stroke();
+      ctx.fillStyle = '#78350F';
+      ctx.fillText(t, bx + widths[i] / 2, by + 22);
+      bx += widths[i] + gap;
+    });
+
+    // Bandeau pied de carte (Téléphone + Horaires)
+    const footH = 82;
+    ctx.fillStyle = '#141210';
+    ctx.fillRect(0, H - footH, W, footH);
+    ctx.fillStyle = '#D49A1A';
+    ctx.fillRect(0, H - footH, W, 5);
+    ctx.fillStyle = '#F5C95B';
+    ctx.font = 'bold 23px sans-serif';
+    const tel = state.restaurant.telephone || '07 00 99 18 38';
+    const horaires = state.restaurant.horaires || 'Petit-déj 7h–10h · Déj & Dîner dès 11h';
+    ctx.fillText(`Tél. ${tel}   ·   ${horaires}`, W / 2, H - footH / 2 + 4);
+
+    // Bordure or extérieure
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#D49A1A';
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 800);
+      showToast(`${filename} téléchargé !`);
+    }, 'image/png');
+  }
+
+  function renderQrHeroMarkup(initials) {
+    const sub = state.restaurant.sousTitre || "Saveurs d'ici et d'ailleurs · Vridi, Abidjan";
+    let bgHtml = '';
+    let extraClass = '';
+    if (state.qr.photo === 'trio') {
+      bgHtml = `<div class="qr-hero-trio">${QR_TRIO_IMAGES.map((u) => `<img src="${u}" alt="" loading="lazy" />`).join('')}</div>`;
+    } else if (state.qr.photo && state.qr.photo !== 'none') {
+      bgHtml = `<img src="${escapeHtml(state.qr.photo)}" alt="${escapeHtml(state.restaurant.nom)}" class="qr-hero-img" loading="lazy" />`;
+    } else {
+      extraClass = ' is-minimal';
+    }
+    return `
+      <div class="qr-hero${extraClass}">
+        ${bgHtml}
+        <div class="qr-hero-overlay">
+          <div class="qr-hero-monogram">${escapeHtml(initials)}</div>
+          <h3 class="qr-hero-name">${escapeHtml(state.restaurant.nom)}</h3>
+          <p class="qr-hero-sub">${escapeHtml(sub)}</p>
+        </div>
+      </div>
+    `;
+  }
+
   function renderQrCodes() {
     if (!window.QR) return;
     const slug = slugify(state.restaurant.nom);
     const initials = getInitials(state.restaurant.nom);
     const base = (state.qr.baseUrl || window.location.origin).trim().replace(/\/+$/, '');
+    const isFlyer = state.qr.cardType === 'flyer';
     const from = Math.max(1, Math.min(200, Math.min(state.qr.start, state.qr.end)));
     const to = Math.max(1, Math.min(200, Math.max(state.qr.start, state.qr.end)));
     const perPage = state.qr.layout === '2x2' ? 4 : 6;
     const ecLevel = state.qr.ecHigh ? 'H' : 'M';
-    const tables = Array.from({ length: to - from + 1 }, (_, i) => from + i);
-    const totalPages = Math.ceil(tables.length / perPage);
+    const showCenterLogo = Boolean(state.qr.centerLogo && state.qr.ecHigh);
+
+    const startWrap = $('qr-range-start-wrap');
+    const endWrap = $('qr-range-end-wrap');
+    if (startWrap) startWrap.classList.toggle('hidden', isFlyer);
+    if (endWrap) endWrap.classList.toggle('hidden', isFlyer);
+
+    const items = isFlyer
+      ? [
+          {
+            key: 'emporter',
+            url: `${base}/?mode=emporter`,
+            pillLabel: 'À Emporter',
+            ctaText: 'Scannez pour commander à emporter sans attendre',
+            fileKey: `affiche-${slug}-emporter`,
+          },
+          {
+            key: 'reservation',
+            url: `${base}/?mode=reservation`,
+            pillLabel: 'Réserver une table',
+            ctaText: 'Scannez pour réserver votre place en quelques secondes',
+            fileKey: `affiche-${slug}-reservation`,
+          },
+        ]
+      : Array.from({ length: to - from + 1 }, (_, i) => {
+          const n = from + i;
+          return {
+            key: String(n),
+            url: `${base}/?table=${n}`,
+            pillLabel: `Table ${n}`,
+            ctaText: 'Scannez pour voir le menu & commander',
+            fileKey: `qr-${slug}-table-${n}`,
+          };
+        });
+
+    const totalPages = Math.ceil(items.length / perPage);
 
     const alertEl = $('qr-domain-alert');
     if (alertEl) {
@@ -1872,64 +2143,80 @@
           '<strong>Attention :</strong> URL locale. Saisissez votre URL publique Vercel (<code>https://menu-qr-app-jxw8.vercel.app</code>) avant d’imprimer.';
       } else {
         alertEl.classList.add('is-ok');
-        alertEl.innerHTML =
-          `<strong>QR Codes actifs :</strong> chaque scan ouvre directement <code>${escapeHtml(base)}/?table=N</code> (WhatsApp <strong>${escapeHtml(state.restaurant.whatsapp)}</strong>).`;
+        alertEl.innerHTML = isFlyer
+          ? `<strong>Affiches actives :</strong> liens directs vers <strong>À emporter</strong> et <strong>Réserver une table</strong> (WhatsApp <strong>${escapeHtml(state.restaurant.whatsapp)}</strong>).`
+          : `<strong>QR Codes actifs :</strong> chaque scan ouvre directement <code>${escapeHtml(base)}/?table=N</code> (WhatsApp <strong>${escapeHtml(state.restaurant.whatsapp)}</strong>).`;
       }
     }
 
-    $('qr-summary').textContent = `${tables.length} ${tables.length > 1 ? 'tables' : 'table'} · ${totalPages} ${totalPages > 1 ? 'pages A4' : 'page A4'} · Correction ${ecLevel}`;
+    $('qr-summary').textContent = isFlyer
+      ? `2 affiches · 1 page A4 · Correction ${ecLevel}`
+      : `${items.length} ${items.length > 1 ? 'tables' : 'table'} · ${totalPages} ${totalPages > 1 ? 'pages A4' : 'page A4'} · Correction ${ecLevel}`;
 
     const container = $('qr-pages-container');
     container.innerHTML = '';
     const cache = {};
+    const tel = state.restaurant.telephone || '07 00 99 18 38';
+    const horaires = state.restaurant.horaires || 'Petit-déj 7h–10h · Déj & Dîner dès 11h';
 
     for (let p = 0; p < totalPages; p++) {
-      const chunk = tables.slice(p * perPage, (p + 1) * perPage);
+      const chunk = items.slice(p * perPage, (p + 1) * perPage);
       const wrapper = document.createElement('div');
       wrapper.className = 'qr-page-wrapper';
-      wrapper.innerHTML = `<div class="qr-page-label print-hidden"><span>Page ${p + 1} sur ${totalPages} — Format A4 (${state.qr.layout === '2x2' ? '4 cartes' : '6 cartes'})</span><span>Tables ${chunk[0]} à ${chunk[chunk.length - 1]}</span></div>`;
+      wrapper.innerHTML = isFlyer
+        ? `<div class="qr-page-label print-hidden"><span>Affiches vitrine / comptoir — Format A4</span><span>À emporter &amp; Réservation</span></div>`
+        : `<div class="qr-page-label print-hidden"><span>Page ${p + 1} sur ${totalPages} — Format A4 (${state.qr.layout === '2x2' ? '4 cartes' : '6 cartes'})</span><span>Tables ${chunk[0].key} à ${chunk[chunk.length - 1].key}</span></div>`;
 
       const sheet = document.createElement('div');
       sheet.className = `qr-sheet ${state.qr.cutGuides ? 'cut-guides' : ''}`;
       sheet.dataset.layout = state.qr.layout;
 
-      for (const tableNum of chunk) {
-        const menuUrl = `${base}/?table=${tableNum}`;
+      for (const item of chunk) {
         let svgMarkup = '';
         let versionTag = '';
         try {
-          const qr = window.QR.encodeBytes(menuUrl, ecLevel);
+          const qr = window.QR.encodeBytes(item.url, ecLevel);
           svgMarkup = window.QR.toSvgString(qr, {
-            id: `admin-t${tableNum}`,
-            quiet: 4,
+            id: `admin-${item.key}`,
+            quiet: 3,
             fgColor: '#141210',
             bgColor: '#FFFFFF',
-            label: `QR Code ${state.restaurant.nom} Table ${tableNum}`,
+            label: `QR Code ${state.restaurant.nom} ${item.pillLabel}`,
           });
           versionTag = `v${qr.version} · ${ecLevel}`;
-          cache[tableNum] = { svg: svgMarkup, url: menuUrl };
+          cache[item.key] = { ...item, svg: svgMarkup, initials };
         } catch (err) {
           svgMarkup = `<p style="font-size:12px;color:#B91C1C;padding:8px;">${escapeHtml(err.message)}</p>`;
         }
 
         const card = document.createElement('article');
-        card.className = 'qr-card';
-        card.style.borderColor = state.restaurant.couleur;
+        card.className = 'qr-card is-luxury';
         card.innerHTML = `
-          <div class="qr-card-head">
-            <div class="qr-card-monogram" style="background:#141210;color:${state.restaurant.couleur}">${escapeHtml(initials)}</div>
-            <h3 class="qr-card-name">${escapeHtml(state.restaurant.nom)}</h3>
+          ${renderQrHeroMarkup(initials)}
+          <div class="qr-card-body">
+            <div class="qr-qr-frame">
+              <div class="qr-svg-box">${svgMarkup}</div>
+              ${showCenterLogo ? `<div class="qr-center-badge" aria-hidden="true">${escapeHtml(initials)}</div>` : ''}
+            </div>
+            <div class="qr-table-pill is-luxury">${escapeHtml(item.pillLabel)}</div>
+            <p class="qr-cta-text">${escapeHtml(item.ctaText)}</p>
+            <div class="qr-badges-row">
+              <span class="qr-mini-pill">Sur place</span>
+              <span class="qr-mini-pill">À emporter</span>
+              <span class="qr-mini-pill">Réserver</span>
+            </div>
+            ${state.qr.showUrl ? `<p class="qr-card-url">${escapeHtml(item.url)}</p>` : ''}
           </div>
-          <div class="qr-svg-box">${svgMarkup}</div>
-          <div>
-            <div class="qr-table-pill" style="background:#141210;color:${state.restaurant.couleur}">Table ${tableNum}</div>
-            <p class="qr-card-hint">Scannez pour voir le menu &amp; commander</p>
-            ${state.qr.showUrl ? `<p class="qr-card-url">${escapeHtml(menuUrl)}</p>` : ''}
+          <div class="qr-foot-strip">
+            <span><strong>Tél.</strong> ${escapeHtml(tel)}</span>
+            <span>·</span>
+            <span>${escapeHtml(horaires)}</span>
           </div>
           <div class="qr-card-actions print-hidden">
-            <a href="${escapeHtml(menuUrl)}" target="_blank" rel="noopener noreferrer" class="qr-card-btn">Tester</a>
-            <button type="button" class="qr-card-btn" data-qr-dl="${tableNum}">SVG</button>
-            <button type="button" class="qr-card-btn" data-qr-copy="${tableNum}">Copier lien</button>
+            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="qr-card-btn">Tester</a>
+            <button type="button" class="qr-card-btn is-gold" data-qr-png="${escapeHtml(item.key)}">PNG HD</button>
+            <button type="button" class="qr-card-btn" data-qr-dl="${escapeHtml(item.key)}">SVG</button>
+            <button type="button" class="qr-card-btn" data-qr-copy="${escapeHtml(item.key)}">Lien</button>
             <span class="qr-version-tag tabular">${versionTag}</span>
           </div>
         `;
@@ -1940,25 +2227,32 @@
       container.appendChild(wrapper);
     }
 
+    container.querySelectorAll('[data-qr-png]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const entry = cache[btn.dataset.qrPng];
+        if (entry) downloadQrCardPng(entry, `${entry.fileKey}.png`);
+      });
+    });
+
     container.querySelectorAll('[data-qr-dl]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const item = cache[Number(btn.dataset.qrDl)];
-        if (item) {
-          downloadSvg(item.svg, `qr-${slug}-table-${btn.dataset.qrDl}.svg`);
-          showToast(`SVG Table ${btn.dataset.qrDl} téléchargé`);
+        const entry = cache[btn.dataset.qrDl];
+        if (entry) {
+          downloadSvg(entry.svg, `${entry.fileKey}.svg`);
+          showToast(`SVG ${entry.pillLabel} téléchargé`);
         }
       });
     });
 
     container.querySelectorAll('[data-qr-copy]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const item = cache[Number(btn.dataset.qrCopy)];
-        if (!item) return;
+        const entry = cache[btn.dataset.qrCopy];
+        if (!entry) return;
         try {
-          await navigator.clipboard.writeText(item.url);
-          showToast(`Lien Table ${btn.dataset.qrCopy} copié`);
+          await navigator.clipboard.writeText(entry.url);
+          showToast(`Lien ${entry.pillLabel} copié`);
         } catch {
-          showToast(item.url);
+          showToast(entry.url);
         }
       });
     });
@@ -1977,10 +2271,13 @@
 
   function fillQrControls() {
     $('qr-base-url').value = state.qr.baseUrl;
+    $('qr-card-type').value = state.qr.cardType;
+    $('qr-photo').value = state.qr.photo;
     $('qr-start').value = String(state.qr.start);
     $('qr-end').value = String(state.qr.end);
     $('qr-layout').value = state.qr.layout;
     $('qr-cut-guides').checked = state.qr.cutGuides;
+    $('qr-center-logo').checked = state.qr.centerLogo;
     $('qr-show-url').checked = state.qr.showUrl;
     $('qr-ec-high').checked = state.qr.ecHigh;
   }
@@ -2174,11 +2471,17 @@
       }
     });
 
+    $('dish-photo-preset').addEventListener('change', (e) => {
+      if (e.target.value) $('dish-photo-url').value = e.target.value;
+    });
     $('qr-base-url').addEventListener('input', (e) => { state.qr.baseUrl = e.target.value; renderQrCodes(); });
+    $('qr-card-type').addEventListener('change', (e) => { state.qr.cardType = e.target.value; renderQrCodes(); });
+    $('qr-photo').addEventListener('change', (e) => { state.qr.photo = e.target.value; renderQrCodes(); });
     $('qr-start').addEventListener('input', (e) => { state.qr.start = Number(e.target.value) || 1; renderQrCodes(); });
     $('qr-end').addEventListener('input', (e) => { state.qr.end = Number(e.target.value) || 20; renderQrCodes(); });
     $('qr-layout').addEventListener('change', (e) => { state.qr.layout = e.target.value; renderQrCodes(); });
     $('qr-cut-guides').addEventListener('change', (e) => { state.qr.cutGuides = e.target.checked; renderQrCodes(); });
+    $('qr-center-logo').addEventListener('change', (e) => { state.qr.centerLogo = e.target.checked; renderQrCodes(); });
     $('qr-show-url').addEventListener('change', (e) => { state.qr.showUrl = e.target.checked; renderQrCodes(); });
     $('qr-ec-high').addEventListener('change', (e) => { state.qr.ecHigh = e.target.checked; renderQrCodes(); });
     $('btn-qr-print').addEventListener('click', () => window.print());

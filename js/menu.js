@@ -1328,8 +1328,14 @@
 
   seedDemoOrderIfEmpty();
   state.tableNum = parseTableFromUrl();
-  // Si un QR Code de table a été scanné, on privilégie le mode Sur place
-  if (state.tableLocked) {
+  const urlMode = (new URLSearchParams(window.location.search).get('mode') || '').toLowerCase();
+  if (urlMode === 'emporter') {
+    state.orderMode = 'emporter';
+    state.welcomeMode = 'emporter';
+  } else if (urlMode === 'reservation' || urlMode === 'reserver') {
+    state.welcomeMode = 'reservation';
+  } else if (state.tableLocked) {
+    // Si un QR Code de table a été scanné, on privilégie le mode Sur place
     state.orderMode = 'table';
     state.welcomeMode = 'table';
   }
@@ -1346,8 +1352,8 @@
   const alreadyWelcomed = (() => {
     try { return sessionStorage.getItem(WELCOMED_SESSION_KEY) === '1'; } catch { return false; }
   })();
-  if (!alreadyWelcomed || !state.clientName) {
-    openWelcomeScreen();
+  if (!alreadyWelcomed || !state.clientName || urlMode === 'reservation' || urlMode === 'reserver' || urlMode === 'emporter') {
+    openWelcomeScreen(urlMode === 'reserver' ? 'reservation' : (urlMode === 'reservation' || urlMode === 'emporter' ? urlMode : null));
   } else {
     closeWelcomeScreen();
   }
