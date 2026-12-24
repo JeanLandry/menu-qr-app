@@ -72,6 +72,52 @@ window.AppStore = (() => {
       .replace(/^-+|-+$/g, '') || `item-${Date.now()}`;
   }
 
+  function clampText(value, maxLen = 200) {
+    return String(value || '')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+      .trim()
+      .slice(0, maxLen);
+  }
+
+  function safeUrl(rawUrl, fallback = '/assets/images/tchep.jpg') {
+    const raw = String(rawUrl || '').trim();
+    if (!raw) return fallback;
+    if (/[\u0000-\u001F\u007F\\]/.test(raw)) return fallback;
+    if (raw.startsWith('/') && !raw.startsWith('//')) {
+      return raw;
+    }
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.href;
+      }
+      return fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function sanitizeHttpBaseUrl(rawUrl, fallback = '') {
+    const raw = String(rawUrl || '').trim();
+    if (!raw) return fallback;
+    if (/[\u0000-\u001F\u007F\\]/.test(raw)) return fallback;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return fallback;
+      if (parsed.username || parsed.password) return fallback;
+      const cleanPath = parsed.pathname.replace(/\/+$/, '');
+      return `${parsed.origin}${cleanPath}`;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function csvSafe(value) {
+    const str = String(value ?? '');
+    const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  }
+
   function applyTheme(restaurant) {
     if (restaurant && restaurant.couleur && /^#[0-9A-Fa-f]{6}$/.test(restaurant.couleur)) {
       document.documentElement.style.setProperty('--accent', restaurant.couleur);
@@ -240,7 +286,7 @@ window.AppStore = (() => {
       prix_fcfa: Number(row.prix_fcfa) || 0,
       variantes: Array.isArray(row.variantes) && row.variantes.length ? row.variantes : null,
       accompagnementOffert: Boolean(row.accompagnement_offert),
-      photo_url: row.photo_url || '/assets/images/tchep.jpg',
+      photo_url: safeUrl(row.photo_url, '/assets/images/tchep.jpg'),
       badge: row.badge || null,
       disponible: row.disponible !== false,
       ordre: Number(row.ordre) || 0,
@@ -250,11 +296,12 @@ window.AppStore = (() => {
   async function loadRemoteMenu() {
     const { enabled, url, restaurantId } = sbCfg();
     if (!enabled) return false;
+    const rid = encodeURIComponent(restaurantId);
     try {
       const [restRes, catRes, platRes] = await Promise.all([
-        fetch(`${url}/rest/v1/restaurants?id=eq.${restaurantId}&select=*&limit=1`, { headers: publicHeaders() }),
-        fetch(`${url}/rest/v1/categories?restaurant_id=eq.${restaurantId}&actif=eq.true&order=ordre.asc`, { headers: publicHeaders() }),
-        fetch(`${url}/rest/v1/plats?restaurant_id=eq.${restaurantId}&order=ordre.asc,nom.asc`, { headers: publicHeaders() }),
+        fetch(`${url}/rest/v1/restaurants?id=eq.${rid}&select=*&limit=1`, { headers: publicHeaders() }),
+        fetch(`${url}/rest/v1/categories?restaurant_id=eq.${rid}&actif=eq.true&order=ordre.asc`, { headers: publicHeaders() }),
+        fetch(`${url}/rest/v1/plats?restaurant_id=eq.${rid}&order=ordre.asc,nom.asc`, { headers: publicHeaders() }),
       ]);
 
       if (!restRes.ok || !catRes.ok || !platRes.ok) {
@@ -319,17 +366,26 @@ window.AppStore = (() => {
   async function saveRestaurantRemote(patch) {
     const { url, restaurantId } = sbCfg();
     const headers = await authHeaders({ Prefer: 'return=representation' });
+    const cleanWhatsapp = String(patch.whatsapp || '').replace(/[\s\-().]/g, '');
+    if (!/^\+?[1-9][0-9]{7,14}$/.test(cleanWhatsapp)) {
+      throw new Error('Numéro WhatsApp invalide (format international ex. +2250172134141).');
+    }
+    const cleanColor = /^#[0-9A-Fa-f]{6}$/.test(patch.couleur || '') ? patch.couleur : '#C48A18';
+    const safePublicUrl = patch.publicUrl ? sanitizeHttpBaseUrl(patch.publicUrl, '') : '';
+    if (patch.publicUrl && !safePublicUrl) {
+      throw new Error('URL publique invalide (doit commencer par https://).');
+    }
     const body = {
-      nom: patch.nom,
-      sous_titre: patch.sousTitre,
-      horaires: patch.horaires,
-      whatsapp: patch.whatsapp,
-      telephone: patch.telephone,
-      couleur: patch.couleur,
-      nb_tables: Number(patch.nb_tables) || 20,
-      public_url: patch.publicUrl || undefined,
+      nom: clampText(patch.nom, 80),
+      sous_titre: clampText(patch.sousTitre, 140),
+      horaires: clampText(patch.horaires, 120),
+      whatsapp: cleanWhatsapp,
+      telephone: clampText(patch.telephone, 30),
+      couleur: cleanColor,
+      nb_tables: Math.max(1, Math.min(200, Math.round(Number(patch.nb_tables) || 20))),
+      public_url: safePublicUrl || undefined,
     };
-    const res = await fetch(`${url}/rest/v1/restaurants?id=eq.${restaurantId}`, {
+    const res = await fetch(`${url}/rest/v1/restaurants?id=eq.${encodeURIComponent(restaurantId)}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify(body),
@@ -350,17 +406,19 @@ window.AppStore = (() => {
   async function createPlatRemote(payload) {
     const { url, restaurantId } = sbCfg();
     const headers = await authHeaders({ Prefer: 'return=representation' });
+    const nom = clampText(payload.nom, 120);
+    if (!nom) throw new Error('Le nom du plat est requis.');
     const body = {
       restaurant_id: restaurantId,
       categorie_id: payload.categorie_id,
-      slug_key: `${slugify(payload.nom)}-${Date.now().toString(36).slice(-4)}`,
-      nom: payload.nom.trim(),
-      description: (payload.description || '').trim() || null,
-      prix_fcfa: Math.max(0, Math.round(Number(payload.prix_fcfa) || 0)),
+      slug_key: `${slugify(nom)}-${Date.now().toString(36).slice(-4)}`,
+      nom,
+      description: clampText(payload.description, 400) || null,
+      prix_fcfa: Math.max(0, Math.min(10000000, Math.round(Number(payload.prix_fcfa) || 0))),
       variantes: payload.variantes && payload.variantes.length ? payload.variantes : null,
       accompagnement_offert: Boolean(payload.accompagnementOffert),
-      photo_url: payload.photo_url || '/assets/images/tchep.jpg',
-      badge: (payload.badge || '').trim() || null,
+      photo_url: safeUrl(payload.photo_url, '/assets/images/tchep.jpg'),
+      badge: clampText(payload.badge, 40) || null,
       disponible: payload.disponible !== false,
       ordre: 99,
     };
@@ -383,17 +441,17 @@ window.AppStore = (() => {
     const { url } = sbCfg();
     const headers = await authHeaders({ Prefer: 'return=representation' });
     const body = {};
-    if ('nom' in patch) body.nom = patch.nom.trim();
+    if ('nom' in patch) body.nom = clampText(patch.nom, 120);
     if ('categorie_id' in patch) body.categorie_id = patch.categorie_id;
-    if ('description' in patch) body.description = (patch.description || '').trim() || null;
-    if ('prix_fcfa' in patch) body.prix_fcfa = Math.max(0, Math.round(Number(patch.prix_fcfa) || 0));
+    if ('description' in patch) body.description = clampText(patch.description, 400) || null;
+    if ('prix_fcfa' in patch) body.prix_fcfa = Math.max(0, Math.min(10000000, Math.round(Number(patch.prix_fcfa) || 0)));
     if ('variantes' in patch) body.variantes = patch.variantes && patch.variantes.length ? patch.variantes : null;
     if ('accompagnementOffert' in patch) body.accompagnement_offert = Boolean(patch.accompagnementOffert);
-    if ('photo_url' in patch) body.photo_url = patch.photo_url || '/assets/images/tchep.jpg';
-    if ('badge' in patch) body.badge = (patch.badge || '').trim() || null;
+    if ('photo_url' in patch) body.photo_url = safeUrl(patch.photo_url, '/assets/images/tchep.jpg');
+    if ('badge' in patch) body.badge = clampText(patch.badge, 40) || null;
     if ('disponible' in patch) body.disponible = Boolean(patch.disponible);
 
-    const res = await fetch(`${url}/rest/v1/plats?id=eq.${platId}`, {
+    const res = await fetch(`${url}/rest/v1/plats?id=eq.${encodeURIComponent(platId)}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify(body),
@@ -414,7 +472,7 @@ window.AppStore = (() => {
   async function deletePlatRemote(platId) {
     const { url } = sbCfg();
     const headers = await authHeaders();
-    const res = await fetch(`${url}/rest/v1/plats?id=eq.${platId}`, {
+    const res = await fetch(`${url}/rest/v1/plats?id=eq.${encodeURIComponent(platId)}`, {
       method: 'DELETE',
       headers,
     });
@@ -424,19 +482,37 @@ window.AppStore = (() => {
     }
   }
 
+  const ALLOWED_IMAGE_MIME = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+  };
+  const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
   async function uploadDishPhoto(file) {
+    if (!file) throw new Error('Aucun fichier sélectionné.');
+    const mime = String(file.type || '').toLowerCase();
+    const ext = ALLOWED_IMAGE_MIME[mime];
+    if (!ext) {
+      throw new Error('Format non autorisé. Utilisez uniquement JPG, PNG ou WEBP.');
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      throw new Error('Image trop volumineuse (maximum 5 Mo).');
+    }
     const { url, restaurantId, key } = sbCfg();
     const s = await ensureFreshSession();
     if (!s || !s.access_token) throw new Error('Connectez-vous pour importer une photo.');
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const path = `${restaurantId}/plats/${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+    const rand = (window.crypto && window.crypto.getRandomValues)
+      ? Array.from(window.crypto.getRandomValues(new Uint8Array(6))).map((b) => b.toString(16).padStart(2, '0')).join('')
+      : Math.random().toString(36).slice(2, 10);
+    const path = `${encodeURIComponent(restaurantId)}/plats/${Date.now()}-${rand}.${ext}`;
     const res = await fetch(`${url}/storage/v1/object/restaurant-assets/${path}`, {
       method: 'POST',
       headers: {
         apikey: key,
         Authorization: `Bearer ${s.access_token}`,
-        'Content-Type': file.type || 'image/jpeg',
-        'x-upsert': 'true',
+        'Content-Type': mime,
+        'x-upsert': 'false',
       },
       body: file,
     });
@@ -459,8 +535,9 @@ window.AppStore = (() => {
   async function fetchAdminOrders({ limit = 500 } = {}) {
     const { url, restaurantId } = sbCfg();
     const headers = await authHeaders();
+    const safeLimit = Math.max(1, Math.min(1000, Math.round(Number(limit) || 500)));
     const res = await fetch(
-      `${url}/rest/v1/commandes?restaurant_id=eq.${restaurantId}&order=created_at.desc&limit=${limit}`,
+      `${url}/rest/v1/commandes?restaurant_id=eq.${encodeURIComponent(restaurantId)}&order=created_at.desc&limit=${safeLimit}`,
       { headers }
     );
     if (!res.ok) throw new Error('Impossible de charger les commandes.');
@@ -504,12 +581,12 @@ window.AppStore = (() => {
   }
 
   function composeOrderNote({ clientName = '', orderMode = 'table', phone = '', pickupTime = '', noteClient = '' }) {
-    const clean = (v) => String(v || '').trim().replace(/[|\r\n]+/g, ' ');
+    const clean = (v, maxLen = 80) => clampText(v, maxLen).replace(/[|\r\n]+/g, ' ');
     const segments = [];
-    const name = clean(clientName);
-    const tel = clean(phone);
-    const pickup = clean(pickupTime);
-    const note = String(noteClient || '').trim();
+    const name = clean(clientName, 60);
+    const tel = clean(phone, 25);
+    const pickup = clean(pickupTime, 40);
+    const note = clean(noteClient, 300);
 
     if (name) segments.push(`Client : ${name}`);
     if (orderMode === 'emporter') {
@@ -518,13 +595,19 @@ window.AppStore = (() => {
       if (pickup) segments.push(`Retrait : ${pickup}`);
     }
     if (note) segments.push(note);
-    return segments.length ? segments.join(' | ') : null;
+    return segments.length ? segments.join(' | ').slice(0, 500) : null;
   }
 
   async function createOrder({ tableNum, items, noteClient, clientName = '', orderMode = 'table', phone = '', pickupTime = '' }) {
-    const cleanName = String(clientName || '').trim();
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error('Votre panier est vide.');
+    }
+    if (items.length > 40) {
+      throw new Error('Maximum 40 lignes par commande.');
+    }
+    const cleanName = clampText(clientName, 60);
     const isTakeaway = orderMode === 'emporter';
-    const safeTable = isTakeaway ? 1 : (Number(tableNum) || 1);
+    const safeTable = isTakeaway ? 1 : Math.max(1, Math.min(200, Math.round(Number(tableNum) || 1)));
     const composedNote = composeOrderNote({
       clientName: cleanName,
       orderMode: isTakeaway ? 'emporter' : 'table',
@@ -532,15 +615,19 @@ window.AppStore = (() => {
       pickupTime,
       noteClient,
     });
-    const cleanItems = items.map((item) => ({
-      plat_id: item.plat_id || item.id,
-      variant_id: item.variant_id || null,
-      side: item.side || null,
-      nom: item.displayName || item.nom,
-      prix_fcfa: item.prix_fcfa,
-      quantite: item.quantite,
-      sous_total_fcfa: item.prix_fcfa * item.quantite,
-    }));
+    const cleanItems = items.map((item) => {
+      const qty = Math.max(1, Math.min(50, Math.round(Number(item.quantite) || 1)));
+      const price = Math.max(0, Math.min(10000000, Math.round(Number(item.prix_fcfa) || 0)));
+      return {
+        plat_id: item.plat_id || item.id,
+        variant_id: item.variant_id || null,
+        side: item.side ? clampText(item.side, 60) : null,
+        nom: clampText(item.displayName || item.nom, 140),
+        prix_fcfa: price,
+        quantite: qty,
+        sous_total_fcfa: price * qty,
+      };
+    });
     const totalFcfa = cleanItems.reduce((sum, i) => sum + i.sous_total_fcfa, 0);
 
     // Enregistrement sécurisé côté serveur via RPC Supabase
@@ -608,7 +695,7 @@ window.AppStore = (() => {
   async function updateOrderStatusRemote(orderId, nextStatus) {
     const { url } = sbCfg();
     const headers = await authHeaders({ Prefer: 'return=representation' });
-    const res = await fetch(`${url}/rest/v1/commandes?id=eq.${orderId}`, {
+    const res = await fetch(`${url}/rest/v1/commandes?id=eq.${encodeURIComponent(orderId)}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ statut: nextStatus }),
@@ -620,7 +707,7 @@ window.AppStore = (() => {
   async function deleteOrderRemote(orderId) {
     const { url } = sbCfg();
     const headers = await authHeaders();
-    const res = await fetch(`${url}/rest/v1/commandes?id=eq.${orderId}`, {
+    const res = await fetch(`${url}/rest/v1/commandes?id=eq.${encodeURIComponent(orderId)}`, {
       method: 'DELETE',
       headers,
     });
@@ -675,7 +762,7 @@ window.AppStore = (() => {
     const { url, restaurantId } = sbCfg();
     const headers = await authHeaders();
     const res = await fetch(
-      `${url}/rest/v1/reservations?restaurant_id=eq.${restaurantId}&order=date_reservation.asc,heure_reservation.asc,created_at.desc&limit=200`,
+      `${url}/rest/v1/reservations?restaurant_id=eq.${encodeURIComponent(restaurantId)}&order=date_reservation.asc,heure_reservation.asc,created_at.desc&limit=200`,
       { headers }
     );
     if (!res.ok) {
@@ -688,12 +775,17 @@ window.AppStore = (() => {
   }
 
   async function createReservation({ clientNom, telephone, dateReservation, heureReservation, nbPersonnes, note }) {
-    const cleanNom = String(clientNom || '').trim();
-    const cleanTel = String(telephone || '').trim();
-    const cleanDate = String(dateReservation || '').trim();
-    const cleanHeure = String(heureReservation || '').trim();
-    const guests = Math.max(1, Math.min(50, Number(nbPersonnes) || 2));
-    const cleanNote = String(note || '').trim() || null;
+    const cleanNom = clampText(clientNom, 60);
+    const cleanTel = clampText(telephone, 25);
+    const cleanDate = clampText(dateReservation, 10);
+    const cleanHeure = clampText(heureReservation, 5);
+    const guests = Math.max(1, Math.min(50, Math.round(Number(nbPersonnes) || 2)));
+    const cleanNote = clampText(note, 300) || null;
+
+    if (cleanNom.length < 2) throw new Error('Nom du client requis.');
+    if (cleanTel.replace(/[^\d]/g, '').length < 6) throw new Error('Téléphone invalide.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) throw new Error('Date invalide.');
+    if (!/^\d{2}:\d{2}$/.test(cleanHeure)) throw new Error('Heure invalide.');
 
     if (remoteReady) {
       const { url, restaurantId } = sbCfg();
@@ -752,7 +844,7 @@ window.AppStore = (() => {
   async function updateReservationStatusRemote(id, nextStatus) {
     const { url } = sbCfg();
     const headers = await authHeaders({ Prefer: 'return=representation' });
-    const res = await fetch(`${url}/rest/v1/reservations?id=eq.${id}`, {
+    const res = await fetch(`${url}/rest/v1/reservations?id=eq.${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ statut: nextStatus }),
@@ -764,7 +856,7 @@ window.AppStore = (() => {
   async function deleteReservationRemote(id) {
     const { url } = sbCfg();
     const headers = await authHeaders();
-    const res = await fetch(`${url}/rest/v1/reservations?id=eq.${id}`, {
+    const res = await fetch(`${url}/rest/v1/reservations?id=eq.${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers,
     });
@@ -906,6 +998,10 @@ window.AppStore = (() => {
     isRemoteReady,
     loadRemoteMenu,
     formatFCFA,
+    clampText,
+    safeUrl,
+    sanitizeHttpBaseUrl,
+    csvSafe,
     applyTheme,
     getSession,
     signIn,

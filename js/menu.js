@@ -8,6 +8,7 @@
 (() => {
   const {
     formatFCFA,
+    safeUrl,
     getRestaurant,
     getCategories,
     loadRemoteMenu,
@@ -400,7 +401,7 @@
           ${dish.variantes
             .map(
               (v) =>
-                `<button type="button" class="variant-pill tabular ${activeVar && v.id === activeVar.id ? 'active' : ''}" data-var-plat="${dish.id}" data-var-id="${v.id}">${escapeHtml(v.label)} · ${formatFCFA(v.prix_fcfa).replace(' FCFA', '')}</button>`
+                `<button type="button" class="variant-pill tabular ${activeVar && v.id === activeVar.id ? 'active' : ''}" data-var-plat="${escapeHtml(dish.id)}" data-var-id="${escapeHtml(v.id)}">${escapeHtml(v.label)} · ${formatFCFA(v.prix_fcfa).replace(' FCFA', '')}</button>`
             )
             .join('')}
         </div>`
@@ -409,7 +410,7 @@
     const sideHtml = dish.accompagnementOffert && dish.disponible
       ? `<label class="side-row">
           <span>Accomp. offert :</span>
-          <select class="side-select" data-side-plat="${dish.id}">
+          <select class="side-select" data-side-plat="${escapeHtml(dish.id)}">
             ${sidesList
               .map(
                 (s) =>
@@ -423,7 +424,7 @@
     const actionHtml = !dish.disponible
       ? `<button type="button" class="btn-add" disabled>Épuisé</button>`
       : qty === 0
-      ? `<button type="button" class="btn-add" data-add="${dish.id}">+ Ajouter</button>`
+      ? `<button type="button" class="btn-add" data-add="${escapeHtml(dish.id)}">+ Ajouter</button>`
       : `<div class="stepper" role="group" aria-label="Quantité pour ${escapeHtml(dish.nom)}">
            <button type="button" data-dec-key="${escapeHtml(currentKey)}" aria-label="Retirer">−</button>
            <span class="tabular">${qty}</span>
@@ -433,7 +434,7 @@
     return `
       <article class="dish-card ${dish.disponible ? '' : 'unavailable'}">
         <div class="dish-photo">
-          <img src="${escapeHtml(dish.photo_url)}" alt="${escapeHtml(dish.nom)}" loading="lazy" />
+          <img src="${escapeHtml(safeUrl(dish.photo_url))}" alt="${escapeHtml(dish.nom)}" loading="lazy" />
           ${dish.badge && dish.disponible ? `<span class="dish-tag">${escapeHtml(dish.badge)}</span>` : ''}
           ${!dish.disponible ? `<span class="dish-tag">Indisponible</span>` : ''}
         </div>
@@ -460,7 +461,7 @@
     const lotChips = lots
       .map(
         (lot) =>
-          `<button type="button" class="cat-chip ${state.activeLot === lot.id ? 'active' : ''}" data-lot-chip="${lot.id}">${escapeHtml(lot.nom)}</button>`
+          `<button type="button" class="cat-chip ${state.activeLot === lot.id ? 'active' : ''}" data-lot-chip="${escapeHtml(lot.id)}">${escapeHtml(lot.nom)}</button>`
       )
       .join('');
     nav.innerHTML = allChip + lotChips;
@@ -752,7 +753,7 @@
       .map((d) => {
         const activeVar = getActiveVariant(d);
         const price = activeVar ? activeVar.prix_fcfa : d.prix_fcfa;
-        return `<button type="button" class="upsell-chip" data-upsell-add="${d.id}">+ ${escapeHtml(d.nom)} <span class="tabular">${formatFCFA(price)}</span></button>`;
+        return `<button type="button" class="upsell-chip" data-upsell-add="${escapeHtml(d.id)}">+ ${escapeHtml(d.nom)} <span class="tabular">${formatFCFA(price)}</span></button>`;
       })
       .join('');
     listEl.querySelectorAll('[data-upsell-add]').forEach((btn) => {
@@ -940,6 +941,8 @@
     }
   }
 
+  let lastResSubmitAt = 0;
+
   async function handleWelcomeSubmit(e) {
     e.preventDefault();
     const errEl = $('welcome-error');
@@ -1035,6 +1038,13 @@
       return;
     }
 
+    const now = Date.now();
+    if (now - lastResSubmitAt < 5000) {
+      showWelcomeError('Veuillez patienter quelques secondes avant de renvoyer.');
+      return;
+    }
+    lastResSubmitAt = now;
+
     errEl.classList.add('hidden');
     const submitBtn = $('welcome-submit');
     const prevText = submitBtn.textContent;
@@ -1093,9 +1103,17 @@
     });
   }
 
+  let lastOrderSubmitAt = 0;
+
   async function submitOrder() {
     const { items } = getCartTotals();
     if (items.length === 0) return;
+
+    const now = Date.now();
+    if (now - lastOrderSubmitAt < 5000) {
+      showToast('Veuillez patienter quelques secondes avant de renvoyer.');
+      return;
+    }
 
     if (!state.clientName || state.clientName.trim().length < 2) {
       closeModal('cart-modal');
@@ -1103,6 +1121,7 @@
       return;
     }
 
+    lastOrderSubmitAt = now;
     const isTakeaway = state.orderMode === 'emporter';
     const btn = $('btn-confirm-order');
     btn.disabled = true;

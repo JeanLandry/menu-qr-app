@@ -11,6 +11,9 @@
     KEYS,
     loadRemoteMenu,
     formatFCFA,
+    safeUrl,
+    sanitizeHttpBaseUrl,
+    csvSafe,
     applyTheme,
     getSession,
     signIn,
@@ -742,9 +745,9 @@
                     <span class="status-pill status-${escapeHtml(o.statut)}">${meta.label}</span>
                   </div>
                   <div class="dash-live-actions">
-                    ${meta.next ? `<button type="button" class="dash-live-btn primary" data-dash-order-next="${o.id}" data-dash-order-status="${meta.next}">${meta.nextLabel}</button>` : ''}
-                    <button type="button" class="dash-live-btn" data-open-ticket="${o.id}">Ticket</button>
-                    <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="dash-live-btn">WhatsApp</a>
+                    ${meta.next ? `<button type="button" class="dash-live-btn primary" data-dash-order-next="${escapeHtml(o.id)}" data-dash-order-status="${escapeHtml(meta.next)}">${escapeHtml(meta.nextLabel)}</button>` : ''}
+                    <button type="button" class="dash-live-btn" data-open-ticket="${escapeHtml(o.id)}">Ticket</button>
+                    <a href="${escapeHtml(safeUrl(waUrl, '#'))}" target="_blank" rel="noopener noreferrer" class="dash-live-btn">WhatsApp</a>
                   </div>
                 </div>
               `;
@@ -807,9 +810,9 @@
                     <span class="status-pill status-${escapeHtml(r.statut)}">${meta.label}</span>
                   </div>
                   <div class="dash-live-actions">
-                    ${r.statut === 'en_attente' ? `<button type="button" class="dash-live-btn primary" data-dash-res-status="confirmee" data-dash-res-id="${r.id}">Confirmer</button>` : `<button type="button" class="dash-live-btn primary" data-dash-res-status="terminee" data-dash-res-id="${r.id}">Terminée</button>`}
-                    ${r.statut === 'en_attente' ? `<button type="button" class="dash-live-btn danger" data-dash-res-status="refusee" data-dash-res-id="${r.id}">Refuser</button>` : ''}
-                    <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="dash-live-btn">WhatsApp</a>
+                    ${r.statut === 'en_attente' ? `<button type="button" class="dash-live-btn primary" data-dash-res-status="confirmee" data-dash-res-id="${escapeHtml(r.id)}">Confirmer</button>` : `<button type="button" class="dash-live-btn primary" data-dash-res-status="terminee" data-dash-res-id="${escapeHtml(r.id)}">Terminée</button>`}
+                    ${r.statut === 'en_attente' ? `<button type="button" class="dash-live-btn danger" data-dash-res-status="refusee" data-dash-res-id="${escapeHtml(r.id)}">Refuser</button>` : ''}
+                    <a href="${escapeHtml(safeUrl(waUrl, '#'))}" target="_blank" rel="noopener noreferrer" class="dash-live-btn">WhatsApp</a>
                   </div>
                 </div>
               `;
@@ -1109,7 +1112,7 @@
       return;
     }
     const headers = ['Numero', 'Date', 'Mode', 'Table', 'Client', 'Telephone', 'Retrait', 'Statut', 'Total_FCFA', 'Articles', 'Note'];
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const esc = csvSafe;
     const csv = [
       headers.join(';'),
       ...rows.map((o) => {
@@ -1240,16 +1243,16 @@
             <div class="order-actions">
               ${
                 meta.next
-                  ? `<button type="button" class="btn-status primary" data-next="${order.id}" data-status="${meta.next}">${meta.nextLabel}</button>`
+                  ? `<button type="button" class="btn-status primary" data-next="${escapeHtml(order.id)}" data-status="${escapeHtml(meta.next)}">${escapeHtml(meta.nextLabel)}</button>`
                   : ''
               }
-              <button type="button" class="btn-status" data-open-ticket="${order.id}" style="flex:0 0 auto;min-width:auto;">Ticket</button>
-              <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-status" style="text-align:center;">WhatsApp</a>
+              <button type="button" class="btn-status" data-open-ticket="${escapeHtml(order.id)}" style="flex:0 0 auto;min-width:auto;">Ticket</button>
+              <a href="${escapeHtml(safeUrl(waUrl, '#'))}" target="_blank" rel="noopener noreferrer" class="btn-status" style="text-align:center;">WhatsApp</a>
               ${
                 order.statut !== 'annulee' && order.statut !== 'servie'
-                  ? `<button type="button" class="btn-status danger" data-cancel="${order.id}" title="Annuler">Annuler</button>`
+                  ? `<button type="button" class="btn-status danger" data-cancel="${escapeHtml(order.id)}" title="Annuler">Annuler</button>`
                   : state.mode === 'supabase'
-                  ? `<button type="button" class="btn-status danger" data-del-order="${order.id}" title="Supprimer">×</button>`
+                  ? `<button type="button" class="btn-status danger" data-del-order="${escapeHtml(order.id)}" title="Supprimer">×</button>`
                   : ''
               }
             </div>
@@ -1441,14 +1444,14 @@
 
         const actions = [];
         if (r.statut === 'en_attente') {
-          actions.push(`<button type="button" class="btn-status primary" data-res-status="confirmee" data-res-id="${r.id}">Confirmer</button>`);
-          actions.push(`<button type="button" class="btn-status danger" data-res-status="refusee" data-res-id="${r.id}">Refuser</button>`);
+          actions.push(`<button type="button" class="btn-status primary" data-res-status="confirmee" data-res-id="${escapeHtml(r.id)}">Confirmer</button>`);
+          actions.push(`<button type="button" class="btn-status danger" data-res-status="refusee" data-res-id="${escapeHtml(r.id)}">Refuser</button>`);
         } else if (r.statut === 'confirmee') {
-          actions.push(`<button type="button" class="btn-status primary" data-res-status="terminee" data-res-id="${r.id}">Terminée</button>`);
+          actions.push(`<button type="button" class="btn-status primary" data-res-status="terminee" data-res-id="${escapeHtml(r.id)}">Terminée</button>`);
         }
-        actions.push(`<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-status" style="text-align:center;">WhatsApp</a>`);
+        actions.push(`<a href="${escapeHtml(safeUrl(waUrl, '#'))}" target="_blank" rel="noopener noreferrer" class="btn-status" style="text-align:center;">WhatsApp</a>`);
         if (state.resMode === 'supabase' && (r.statut === 'refusee' || r.statut === 'terminee')) {
-          actions.push(`<button type="button" class="btn-status danger" data-del-res="${r.id}" title="Supprimer">×</button>`);
+          actions.push(`<button type="button" class="btn-status danger" data-del-res="${escapeHtml(r.id)}" title="Supprimer">×</button>`);
         }
 
         return `
@@ -1707,13 +1710,13 @@
         (p) => `
         <div class="dish-admin-row" style="flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:12px;min-width:200px;flex:1;">
-            <img src="${escapeHtml(p.photo_url)}" alt="${escapeHtml(p.nom)}" class="dish-admin-thumb" />
+            <img src="${escapeHtml(safeUrl(p.photo_url))}" alt="${escapeHtml(p.nom)}" class="dish-admin-thumb" />
             <div style="min-width:0;">
               <div style="font-weight:700;font-size:14px;">${escapeHtml(p.nom)}</div>
               <div style="font-size:12px;color:var(--ink-muted);">${escapeHtml(catById[p.categorie_id] || '')}</div>
               <div class="tabular" style="font-size:12.5px;color:var(--ink-secondary);font-weight:600;">${
                 p.variantes
-                  ? p.variantes.map((v) => `${v.label}: ${formatFCFA(v.prix_fcfa)}`).join(' · ')
+                  ? p.variantes.map((v) => `${escapeHtml(v.label)}: ${formatFCFA(v.prix_fcfa)}`).join(' · ')
                   : formatFCFA(p.prix_fcfa)
               }</div>
             </div>
@@ -1721,13 +1724,13 @@
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             ${
               state.mode === 'supabase'
-                ? `<button type="button" class="qr-card-btn" data-edit-plat="${p.id}">Modifier</button>
-                   <button type="button" class="qr-card-btn" style="color:#991B1B;border-color:#FECACA;" data-del-plat="${p.id}">Supprimer</button>`
+                ? `<button type="button" class="qr-card-btn" data-edit-plat="${escapeHtml(p.id)}">Modifier</button>
+                   <button type="button" class="qr-card-btn" style="color:#991B1B;border-color:#FECACA;" data-del-plat="${escapeHtml(p.id)}">Supprimer</button>`
                 : ''
             }
             <label class="toggle">
               <span>${p.disponible ? 'Dispo' : 'Épuisé'}</span>
-              <input type="checkbox" ${p.disponible ? 'checked' : ''} data-toggle-plat="${p.id}" />
+              <input type="checkbox" ${p.disponible ? 'checked' : ''} data-toggle-plat="${escapeHtml(p.id)}" />
             </label>
           </div>
         </div>
@@ -1821,7 +1824,11 @@
     saveBtn.disabled = true;
     saveBtn.textContent = 'Enregistrement…';
     try {
-      let photoUrl = $('dish-photo-url').value.trim() || '/assets/images/tchep.jpg';
+      const rawPhotoUrl = $('dish-photo-url').value.trim();
+      let photoUrl = rawPhotoUrl ? safeUrl(rawPhotoUrl, '') : '/assets/images/tchep.jpg';
+      if (rawPhotoUrl && !photoUrl) {
+        throw new Error('URL de photo invalide. Utilisez un chemin /assets/... ou une adresse https://.');
+      }
       const file = $('dish-photo-file').files?.[0];
       if (file) {
         saveBtn.textContent = 'Upload photo…';
@@ -2090,7 +2097,10 @@
     if (!window.QR) return;
     const slug = slugify(state.restaurant.nom);
     const initials = getInitials(state.restaurant.nom);
-    const base = (state.qr.baseUrl || window.location.origin).trim().replace(/\/+$/, '');
+    const rawBase = (state.qr.baseUrl || window.location.origin).trim();
+    const validBase = sanitizeHttpBaseUrl(rawBase, '');
+    const base = validBase || sanitizeHttpBaseUrl(window.location.origin, 'https://menu-qr-app-jxw8.vercel.app');
+    const isInvalidBase = Boolean(rawBase && !validBase);
     const isFlyer = state.qr.cardType === 'flyer';
     const from = Math.max(1, Math.min(200, Math.min(state.qr.start, state.qr.end)));
     const to = Math.max(1, Math.min(200, Math.max(state.qr.start, state.qr.end)));
@@ -2137,7 +2147,11 @@
     if (alertEl) {
       const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base);
       alertEl.classList.remove('hidden');
-      if (isLocal) {
+      if (isInvalidBase) {
+        alertEl.classList.remove('is-ok');
+        alertEl.innerHTML =
+          '<strong>URL invalide :</strong> utilisez uniquement une adresse <code>https://</code> valide (ex. <code>https://menu-qr-app-jxw8.vercel.app</code>). Repli automatique sécurisé appliqué.';
+      } else if (isLocal) {
         alertEl.classList.remove('is-ok');
         alertEl.innerHTML =
           '<strong>Attention :</strong> URL locale. Saisissez votre URL publique Vercel (<code>https://menu-qr-app-jxw8.vercel.app</code>) avant d’imprimer.';
