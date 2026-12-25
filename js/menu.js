@@ -65,7 +65,7 @@
     }
   }
 
-  function isRestaurantOpenNow() {
+  function getAbidjanHour() {
     try {
       const parts = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Africa/Abidjan',
@@ -73,12 +73,15 @@
         minute: '2-digit',
         hour12: false,
       }).formatToParts(new Date());
-      const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 12);
-      return h >= 7 && h < 23;
+      return Number(parts.find((p) => p.type === 'hour')?.value ?? 12);
     } catch {
-      const h = new Date().getHours();
-      return h >= 7 && h < 23;
+      return new Date().getHours();
     }
+  }
+
+  function isRestaurantOpenNow() {
+    const h = getAbidjanHour();
+    return h >= 7 && h < 23;
   }
 
   function defaultTodayIso() {
@@ -549,18 +552,26 @@
           })
           .join('');
 
+        const abidjanHour = getAbidjanHour();
+        const isBreakfastLot = lot.id === 'petit-dejeuner' || /petit[- ]?d[eé]j/i.test(lot.nom);
+        const scheduleBadge = isBreakfastLot
+          ? (abidjanHour >= 7 && abidjanHour < 11
+              ? `<span class="lot-schedule-pill is-live">7h–10h</span>`
+              : `<span class="lot-schedule-pill is-off">Servi 7h–10h</span>`)
+          : '';
+
         return `
-          <section id="acc-${lot.id}" class="menu-lot ${isOpen ? 'is-open' : ''}" aria-labelledby="lot-btn-${lot.id}">
+          <section id="acc-${escapeHtml(lot.id)}" class="menu-lot ${isOpen ? 'is-open' : ''}" aria-labelledby="lot-btn-${escapeHtml(lot.id)}">
             <button
-              id="lot-btn-${lot.id}"
+              id="lot-btn-${escapeHtml(lot.id)}"
               type="button"
               class="menu-lot-trigger"
-              data-toggle-lot="${lot.id}"
+              data-toggle-lot="${escapeHtml(lot.id)}"
               aria-expanded="${isOpen ? 'true' : 'false'}"
-              aria-controls="lot-panel-${lot.id}"
+              aria-controls="lot-panel-${escapeHtml(lot.id)}"
             >
               <div class="menu-lot-text">
-                <span class="menu-lot-title">${escapeHtml(lot.nom)}</span>
+                <span class="menu-lot-title">${escapeHtml(lot.nom)} ${scheduleBadge}</span>
                 ${lot.subtitle ? `<span class="menu-lot-sub">${escapeHtml(lot.subtitle)}</span>` : ''}
               </div>
               <div class="menu-lot-meta">
@@ -571,7 +582,7 @@
                 </svg>
               </div>
             </button>
-            <div id="lot-panel-${lot.id}" class="menu-lot-panel" ${isOpen ? '' : 'hidden'}>
+            <div id="lot-panel-${escapeHtml(lot.id)}" class="menu-lot-panel" ${isOpen ? '' : 'hidden'}>
               ${bodyHtml}
             </div>
           </section>
@@ -1190,6 +1201,32 @@
     const openReserveBtn = $('btn-open-reserve');
     if (openReserveBtn) {
       openReserveBtn.addEventListener('click', () => openWelcomeScreen('reservation'));
+    }
+
+    const shareBtn = $('btn-share-menu');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async () => {
+        const shareUrl = 'https://www.petitdakar.app/';
+        const shareData = {
+          title: state.restaurant.nom || 'Petit Dakar - Vridi',
+          text: `Découvrez le menu et commandez chez ${state.restaurant.nom || 'Petit Dakar - Vridi'} :`,
+          url: shareUrl,
+        };
+        try {
+          if (navigator.share) {
+            await navigator.share(shareData);
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          showToast('Lien copié : www.petitdakar.app');
+        } catch {
+          showToast(shareUrl);
+        }
+      });
     }
 
     const reorderBtn = $('btn-reorder-last');

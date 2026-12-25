@@ -20,6 +20,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Restaurant",
+    "name": "Petit Dakar - Vridi",
+    "description": "Saveurs d'ici et d'ailleurs à Vridi, Abidjan. Petit-déjeuner, Tchep, Yassa, grillades, brochettes et boissons maison.",
+    "url": "https://www.petitdakar.app/",
+    "image": "https://www.petitdakar.app/assets/images/tchep.jpg",
+    "telephone": "+2250700991838",
+    "servesCuisine": ["Sénégalaise", "Ivoirienne", "Africaine", "Grillades"],
+    "priceRange": "FCFA",
+    "openingHours": "Mo-Su 07:00-23:00",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Vridi",
+      "addressLocality": "Abidjan",
+      "addressCountry": "CI"
+    }
+  }
+  </script>
 </head>
 <body>
   <!-- Formulaire d'accueil (Nom & Numéro de table) affiché à l'ouverture -->
@@ -250,6 +270,7 @@
           <span id="info-horaires">Petit-déj 7h–10h · Déj &amp; Dîner dès 11h</span>
         </div>
         <div class="info-strip-right">
+          <button id="btn-share-menu" type="button" class="info-share-btn" title="Partager le menu" aria-label="Partager le menu">Partager</button>
           <button id="btn-open-reserve" type="button" class="info-reserve-btn">Réserver</button>
           <a id="info-tel" href="tel:+2250700991838" class="info-phone">07 00 99 18 38</a>
         </div>

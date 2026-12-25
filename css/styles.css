@@ -3842,6 +3842,255 @@ a {
   }
 }
 
+/* ---- Partager le menu & horaire intelligent Petit-Déjeuner ---- */
+.info-share-btn {
+  border: 1px solid rgba(212, 154, 26, 0.45);
+  background: transparent;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.info-share-btn:hover {
+  background: rgba(212, 154, 26, 0.12);
+  border-color: var(--accent);
+}
+
+.lot-schedule-pill {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.lot-schedule-pill.is-live {
+  background: #E7F7EE;
+  color: #166534;
+  border: 1px solid #BBF7D0;
+}
+.lot-schedule-pill.is-off {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
+/* ---- Écran Cuisine (KDS) plein écran ---- */
+.kds-launch-btn {
+  background: #141210;
+  color: #F5C95B;
+  border: 1px solid #D49A1A;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.kds-launch-btn:hover {
+  background: #231F1B;
+  transform: translateY(-1px);
+}
+
+.kds-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: #0F0D0B;
+  color: #FBF8F3;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.kds-overlay.hidden {
+  display: none !important;
+}
+.kds-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  background: #171411;
+  border-bottom: 2px solid #D49A1A;
+}
+.kds-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: #F5C95B;
+}
+.kds-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #C9BFA8;
+}
+.kds-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kds-clock {
+  font-size: 20px;
+  font-weight: 800;
+  color: #FFFFFF;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #24201B;
+}
+.kds-btn-ghost,
+.kds-btn-close {
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.kds-btn-ghost {
+  background: #24201B;
+  color: #FBF8F3;
+  border: 1px solid #3C352D;
+}
+.kds-btn-close {
+  background: #D49A1A;
+  color: #141210;
+  border: 1px solid #F5C95B;
+}
+.kds-grid {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+  align-content: start;
+}
+.kds-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 64px 20px;
+  color: #C9BFA8;
+  font-size: 18px;
+}
+.kds-card {
+  background: #1B1815;
+  border: 2px solid #3C352D;
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kds-card.is-new {
+  border-color: #D49A1A;
+  box-shadow: 0 0 0 1px rgba(212, 154, 26, 0.35);
+}
+.kds-card.is-prep {
+  border-color: #3B82F6;
+}
+.kds-card.is-ready {
+  border-color: #22C55E;
+}
+.kds-card.is-late {
+  border-color: #EF4444 !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+}
+.kds-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kds-num {
+  font-size: 20px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+.kds-mode {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #F5C95B;
+}
+.kds-timer {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  background: #2C2722;
+  color: #E7DEC9;
+  white-space: nowrap;
+}
+.kds-timer.is-warn {
+  background: #78350F;
+  color: #FDE68A;
+}
+.kds-timer.is-late {
+  background: #7F1D1D;
+  color: #FECACA;
+}
+.kds-items {
+  list-style: none;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px dashed #3C352D;
+  border-bottom: 1px dashed #3C352D;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kds-items li {
+  display: flex;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.kds-qty {
+  color: #F5C95B;
+  min-width: 28px;
+}
+.kds-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #2B2418;
+  color: #FDE68A;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.kds-action-btn {
+  margin-top: auto;
+  width: 100%;
+  padding: 14px;
+  border-radius: 12px;
+  border: none;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.kds-action-btn.is-prep {
+  background: #D49A1A;
+  color: #141210;
+}
+.kds-action-btn.is-ready {
+  background: #2563EB;
+  color: #FFFFFF;
+}
+.kds-action-btn.is-serve {
+  background: #16A34A;
+  color: #FFFFFF;
+}
+
 
 
 

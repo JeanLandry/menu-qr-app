@@ -322,6 +322,12 @@
       <div class="status-filters">
         <div id="admin-status-chips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-open-kds" type="button" class="kds-launch-btn" title="Ouvrir l’écran cuisine plein écran">
+            Écran Cuisine
+          </button>
+          <button id="btn-quick-stock" type="button" class="link-btn" style="font-size:12px;">
+            Gérer ruptures
+          </button>
           <button id="btn-test-notif" type="button" class="link-btn" style="font-size:12px;">
             Tester la voix
           </button>
@@ -703,6 +709,22 @@
       </div>
     </div>
   </div>
+
+  <!-- Écran Cuisine (KDS) plein écran pour tablette / cuisine -->
+  <section id="kds-overlay" class="kds-overlay hidden print-hidden" role="dialog" aria-modal="true" aria-label="Écran Cuisine">
+    <header class="kds-header">
+      <div>
+        <h2 class="kds-title">Écran Cuisine</h2>
+        <p id="kds-sub" class="kds-sub tabular">0 commande active · Petit Dakar - Vridi</p>
+      </div>
+      <div class="kds-header-actions">
+        <span id="kds-clock" class="kds-clock tabular">--:--</span>
+        <button id="btn-kds-refresh" type="button" class="kds-btn-ghost">Actualiser</button>
+        <button id="btn-close-kds" type="button" class="kds-btn-close">Quitter</button>
+      </div>
+    </header>
+    <div id="kds-grid" class="kds-grid"></div>
+  </section>
 
   <!-- Zone dédiée à l'impression d'un ticket 80mm -->
   <div id="print-ticket-root" aria-hidden="true"></div>

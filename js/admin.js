@@ -1174,6 +1174,130 @@
     });
   }
 
+  /* ---- Écran Cuisine (KDS) plein écran ---- */
+  let kdsOpen = false;
+  let kdsTickTimer = null;
+
+  function updateKdsClock() {
+    const el = $('kds-clock');
+    if (!el) return;
+    try {
+      el.textContent = new Intl.DateTimeFormat('fr-FR', {
+        timeZone: 'Africa/Abidjan',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date());
+    } catch {
+      el.textContent = new Date().toTimeString().slice(0, 5);
+    }
+  }
+
+  function renderKds() {
+    const grid = $('kds-grid');
+    const sub = $('kds-sub');
+    if (!grid) return;
+    updateKdsClock();
+
+    const active = state.orders
+      .filter((o) => o.statut === 'en_attente' || o.statut === 'en_preparation' || o.statut === 'prete')
+      .slice()
+      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+    if (sub) {
+      sub.textContent = `${active.length} ${active.length > 1 ? 'commandes actives' : 'commande active'} · ${state.restaurant.nom || 'Petit Dakar - Vridi'}`;
+    }
+
+    if (!active.length) {
+      grid.innerHTML = `<div class="kds-empty">Aucune commande en cours en cuisine. Tout est à jour !</div>`;
+      return;
+    }
+
+    const nowMs = Date.now();
+    grid.innerHTML = active
+      .map((order) => {
+        const parsed = parseClientFromNote(order.note_client);
+        const isTakeaway = order.order_mode === 'emporter' || parsed.orderMode === 'emporter';
+        const clientName = order.client_nom || parsed.clientName;
+        const mins = Math.max(0, Math.floor((nowMs - new Date(order.created_at).getTime()) / 60000));
+        const isWarn = mins >= 10 && mins < 20;
+        const isLate = mins >= 20;
+        const timerCls = isLate ? 'is-late' : isWarn ? 'is-warn' : '';
+        const cardCls =
+          order.statut === 'prete'
+            ? 'is-ready'
+            : order.statut === 'en_preparation'
+            ? 'is-prep'
+            : 'is-new';
+        const modeLabel = isTakeaway
+          ? `À emporter${parsed.pickupTime ? ` · ${escapeHtml(parsed.pickupTime)}` : ''}`
+          : `Table ${escapeHtml(order.table_num)}`;
+        const itemsHtml = (order.items_json || [])
+          .map((i) => `<li><span class="kds-qty tabular">${escapeHtml(i.quantite)}×</span><span>${escapeHtml(i.nom)}</span></li>`)
+          .join('');
+        const nextBtn =
+          order.statut === 'en_attente'
+            ? `<button type="button" class="kds-action-btn is-prep" data-kds-id="${escapeHtml(order.id)}" data-kds-next="en_preparation">Lancer la préparation</button>`
+            : order.statut === 'en_preparation'
+            ? `<button type="button" class="kds-action-btn is-ready" data-kds-id="${escapeHtml(order.id)}" data-kds-next="prete">Marquer prête</button>`
+            : `<button type="button" class="kds-action-btn is-serve" data-kds-id="${escapeHtml(order.id)}" data-kds-next="servie">Marquer servie</button>`;
+
+        return `
+          <article class="kds-card ${cardCls} ${isLate && order.statut !== 'prete' ? 'is-late' : ''}">
+            <div class="kds-card-top">
+              <div>
+                <div class="kds-num tabular">#${escapeHtml(order.numero_commande)}</div>
+                <div class="kds-mode">${modeLabel}${clientName ? ` · ${escapeHtml(clientName)}` : ''}</div>
+              </div>
+              <span class="kds-timer tabular ${timerCls}">${mins < 1 ? 'À l’instant' : `+${mins} min`}</span>
+            </div>
+            <ul class="kds-items">${itemsHtml}</ul>
+            ${parsed.noteText ? `<p class="kds-note">${escapeHtml(parsed.noteText)}</p>` : ''}
+            ${nextBtn}
+          </article>
+        `;
+      })
+      .join('');
+
+    grid.querySelectorAll('[data-kds-next]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          if (state.mode === 'supabase') {
+            await updateOrderStatusRemote(btn.dataset.kdsId, btn.dataset.kdsNext);
+          } else {
+            updateOrderStatus(btn.dataset.kdsId, btn.dataset.kdsNext);
+          }
+          showToast(`Statut : ${STATUS_META[btn.dataset.kdsNext].label}`);
+          await loadOrders();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    });
+  }
+
+  function openKds() {
+    const overlay = $('kds-overlay');
+    if (!overlay) return;
+    kdsOpen = true;
+    overlay.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    renderKds();
+    clearInterval(kdsTickTimer);
+    kdsTickTimer = setInterval(() => {
+      if (kdsOpen) renderKds();
+    }, 30000);
+  }
+
+  function closeKds() {
+    const overlay = $('kds-overlay');
+    if (!overlay) return;
+    kdsOpen = false;
+    overlay.classList.add('hidden');
+    document.body.style.overflow = '';
+    clearInterval(kdsTickTimer);
+    kdsTickTimer = null;
+  }
+
   function renderOrders() {
     const orders = state.orders;
     const pending = orders.filter((o) => o.statut === 'en_attente').length;
@@ -1188,6 +1312,7 @@
     $('kpi-revenue').textContent = formatFCFA(revenue);
 
     renderStatusChips(orders);
+    if (kdsOpen) renderKds();
 
     const visible = orders.filter(
       (o) => state.statusFilter === 'all' || o.statut === state.statusFilter
@@ -2432,6 +2557,23 @@
     });
 
     $('btn-refresh-orders').addEventListener('click', () => loadOrders());
+    const openKdsBtn = $('btn-open-kds');
+    if (openKdsBtn) openKdsBtn.addEventListener('click', openKds);
+    const closeKdsBtn = $('btn-close-kds');
+    if (closeKdsBtn) closeKdsBtn.addEventListener('click', closeKds);
+    const kdsRefreshBtn = $('btn-kds-refresh');
+    if (kdsRefreshBtn) kdsRefreshBtn.addEventListener('click', () => loadOrders());
+    const quickStockBtn = $('btn-quick-stock');
+    if (quickStockBtn) {
+      quickStockBtn.addEventListener('click', () => {
+        switchTab('menu');
+        const inp = $('admin-menu-search');
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      });
+    }
     $('btn-refresh-res').addEventListener('click', () => loadReservations());
     $('btn-clear-orders').addEventListener('click', () => {
       if (state.mode === 'supabase') return;
