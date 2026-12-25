@@ -1347,7 +1347,15 @@
           <article class="order-card ${order.statut === 'en_attente' ? 'is-new' : ''}">
             <div class="order-top">
               <div>
-                <div class="order-id tabular">Commande #${order.numero_commande}${isTakeaway ? '' : ` · Table ${order.table_num}`}</div>
+                <div class="order-id tabular">Commande #${escapeHtml(order.numero_commande)}${isTakeaway ? '' : ` · Table ${escapeHtml(order.table_num)}`}${
+                  order.paiement_statut === 'paye'
+                    ? `<span class="pay-pill is-paid">Payée</span>`
+                    : order.paiement_statut === 'en_attente'
+                    ? `<span class="pay-pill is-pending">Attente paiement</span>`
+                    : order.paiement_statut === 'echoue'
+                    ? `<span class="pay-pill is-failed">Paiement échoué</span>`
+                    : ''
+                }</div>
                 <div class="order-meta">${formatDateShort(order.created_at)} à ${formatTime(order.created_at)}</div>
                 <div>
                   ${isTakeaway ? `<span class="order-mode-badge is-takeaway">À emporter${parsed.pickupTime ? ` · ${escapeHtml(parsed.pickupTime)}` : ''}</span>` : ''}

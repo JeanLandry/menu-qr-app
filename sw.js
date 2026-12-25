@@ -2,7 +2,7 @@
    - Stratégie stale-while-revalidate pour les images, CSS, JS et icônes
      (ouverture quasi instantanée même en 3G/4G faible à Vridi).
    - Ne met JAMAIS en cache Supabase API/Realtime, /admin ni les APK/EXE. */
-const CACHE_NAME = 'petit-dakar-static-v3';
+const CACHE_NAME = 'petit-dakar-static-v4';
 const CORE_ASSETS = [
   '/',
   '/css/styles.css',
@@ -45,7 +45,8 @@ self.addEventListener('fetch', (event) => {
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith('/downloads/') ||
-    url.pathname.startsWith('/admin')
+    url.pathname.startsWith('/admin') ||
+    url.pathname.startsWith('/api/')
   ) {
     return;
   }

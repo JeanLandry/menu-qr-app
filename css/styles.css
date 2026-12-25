@@ -4093,6 +4093,64 @@ a {
   color: #FFFFFF;
 }
 
+/* ---- Paiement mobile SasPay ---- */
+.btn-saspay-full {
+  width: 100%;
+  margin-bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1.5px solid #D49A1A;
+  background: #141210;
+  color: #F5C95B;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.btn-saspay-full:hover:not(:disabled) {
+  background: #231E18;
+  transform: translateY(-1px);
+}
+.btn-saspay-full:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.pay-hint {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.pay-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+.pay-pill.is-paid {
+  background: #E7F7EE;
+  color: #166534;
+  border: 1px solid #BBF7D0;
+}
+.pay-pill.is-pending {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+.pay-pill.is-failed {
+  background: #FEE2E2;
+  color: #991B1B;
+  border: 1px solid #FECACA;
+}
+
 
 
 

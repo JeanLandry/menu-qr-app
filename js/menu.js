@@ -695,10 +695,12 @@
     if (items.length === 0) {
       $('cart-modal-items').innerHTML = `<p style="margin:12px 0;text-align:center;color:var(--ink-muted)">Votre panier est vide.</p>`;
       $('btn-confirm-order').disabled = true;
+      if ($('btn-pay-saspay')) $('btn-pay-saspay').disabled = true;
       return;
     }
 
     $('btn-confirm-order').disabled = false;
+    if ($('btn-pay-saspay')) $('btn-pay-saspay').disabled = false;
     $('cart-modal-items').innerHTML = items
       .map(
         (item) => `
@@ -1181,6 +1183,117 @@
     }
   }
 
+  const SASPAY_SESSION_KEY = 'mqr_pdv_saspay_session_v1';
+
+  async function submitSasPayOrder() {
+    const { items } = getCartTotals();
+    if (items.length === 0) return;
+
+    const now = Date.now();
+    if (now - lastOrderSubmitAt < 5000) {
+      showToast('Veuillez patienter quelques secondes avant de renvoyer.');
+      return;
+    }
+
+    if (!state.clientName || state.clientName.trim().length < 2) {
+      closeModal('cart-modal');
+      openWelcomeScreen();
+      return;
+    }
+
+    lastOrderSubmitAt = now;
+    const isTakeaway = state.orderMode === 'emporter';
+    const btn = $('btn-pay-saspay');
+    const waBtn = $('btn-confirm-order');
+    if (btn) btn.disabled = true;
+    if (waBtn) waBtn.disabled = true;
+    const originalText = btn ? btn.textContent : '';
+    if (btn) btn.textContent = 'Connexion au paiement sécurisé…';
+
+    try {
+      const res = await fetch('/api/saspay/create-checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tableNum: state.tableNum,
+          orderMode: state.orderMode,
+          clientName: state.clientName,
+          phone: isTakeaway ? state.phone : '',
+          pickupTime: isTakeaway ? state.pickupTime : '',
+          noteClient: $('order-note').value,
+          items: items.map((i) => ({
+            plat_id: i.plat_id || i.id,
+            variant_id: i.variant_id || null,
+            side: i.side || null,
+            quantite: i.quantite,
+          })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.checkout_url || !data.session_id) {
+        throw new Error(data.error || 'Paiement mobile indisponible. Utilisez WhatsApp.');
+      }
+
+      try {
+        sessionStorage.setItem(SASPAY_SESSION_KEY, data.session_id);
+      } catch { /* ignore */ }
+
+      if (data.order) {
+        rememberOrder(data.order);
+      }
+      state.cart = {};
+      saveCart();
+      $('order-note').value = '';
+      window.location.href = data.checkout_url;
+    } catch (err) {
+      showToast(err.message || 'Impossible de lancer le paiement en ligne.');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = originalText || 'Payer en ligne (Mobile Money)';
+      }
+      if (waBtn) waBtn.disabled = false;
+    }
+  }
+
+  async function checkPendingSasPayReturn() {
+    const params = new URLSearchParams(window.location.search);
+    const paidOrder = params.get('paid_order');
+    const urlSession = params.get('session_id') || params.get('checkout_session_id');
+    let sessionId = urlSession || '';
+    if (!sessionId) {
+      try { sessionId = sessionStorage.getItem(SASPAY_SESSION_KEY) || ''; } catch { /* ignore */ }
+    }
+    if (!paidOrder && !urlSession) return;
+    if (!sessionId) {
+      showToast(`Retour commande #${paidOrder} — vérification en cours…`);
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/saspay/verify?session_id=${encodeURIComponent(sessionId)}`);
+      const data = await res.json().catch(() => ({}));
+      try { sessionStorage.removeItem(SASPAY_SESSION_KEY); } catch { /* ignore */ }
+
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('paid_order');
+      cleanUrl.searchParams.delete('session_id');
+      cleanUrl.searchParams.delete('checkout_session_id');
+      window.history.replaceState({}, '', cleanUrl.toString());
+
+      if (data.paid) {
+        const num = data.numero_commande || paidOrder || '';
+        $('confirm-order-num').textContent = `Paiement confirmé ! Commande #${num}`;
+        $('confirm-order-total').textContent = data.amount ? `${Math.round(Number(data.amount))} FCFA` : 'Payée';
+        openModal('confirm-modal');
+        showToast('Paiement Mobile Money confirmé !');
+      } else {
+        showToast('Paiement en attente ou annulé. Vous pouvez réessayer ou payer sur place.');
+      }
+    } catch {
+      showToast('Vérification du paiement indisponible pour le moment.');
+    }
+  }
+
   function bindEvents() {
     document.querySelectorAll('#welcome-mode-tabs [data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => setWelcomeMode(btn.dataset.mode));
@@ -1275,6 +1388,9 @@
     });
 
     $('btn-confirm-order').addEventListener('click', submitOrder);
+    if ($('btn-pay-saspay')) {
+      $('btn-pay-saspay').addEventListener('click', submitSasPayOrder);
+    }
 
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
@@ -1403,6 +1519,7 @@
   renderReorderBanner();
   bindEvents();
   initInstallUi();
+  checkPendingSasPayReturn();
 
   // Afficher le formulaire d'accueil (Sur place / À emporter / Réserver) à chaque ouverture
   const alreadyWelcomed = (() => {

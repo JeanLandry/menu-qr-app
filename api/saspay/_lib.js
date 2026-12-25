@@ -1,0 +1,110 @@
+/* Shared server-side helpers for SasPay integration (never exposed as a route) */
+const DEFAULT_SUPABASE_URL = 'https://csnpydxzsceiwprnuphe.supabase.co';
+const DEFAULT_RESTAURANT_ID = '11111111-1111-4111-8111-111111111111';
+const PUBLIC_ORIGIN = 'https://www.petitdakar.app';
+
+function getSasPayConfig() {
+  const secretKey = String(process.env.SASPAY_SECRET_KEY || '').trim();
+  const webhookSecret = String(process.env.SASPAY_WEBHOOK_SECRET || '').trim();
+  const isSandbox = secretKey.startsWith('sk_test_');
+  return {
+    configured: Boolean(secretKey),
+    secretKey,
+    webhookSecret,
+    isSandbox,
+    apiBase: isSandbox
+      ? 'https://sandbox-api.saspay.me/api/v1'
+      : 'https://api.saspay.me/api/v1',
+    allowedCheckoutHost: isSandbox
+      ? 'sandbox-checkout.saspay.me'
+      : 'pay.saspay.me',
+  };
+}
+
+function getSupabaseConfig() {
+  return {
+    url: String(process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, ''),
+    anonKey: String(process.env.SUPABASE_ANON_KEY || '').trim(),
+    serviceKey: String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+    restaurantId: String(process.env.RESTAURANT_ID || DEFAULT_RESTAURANT_ID).trim(),
+  };
+}
+
+function safeCheckoutUrl(rawUrl, expectedHost) {
+  try {
+    const parsed = new URL(String(rawUrl || '').trim());
+    if (parsed.protocol !== 'https:') return '';
+    if (parsed.hostname === expectedHost || parsed.hostname === 'pay.saspay.me' || parsed.hostname === 'sandbox-checkout.saspay.me') {
+      return parsed.href;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+function clampStr(v, maxLen = 120) {
+  return String(v || '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function normalizePhone(raw) {
+  const digits = String(raw || '').replace(/[^\d+]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('+')) return digits.slice(0, 16);
+  if (digits.length === 10 && digits.startsWith('0')) return `+225${digits}`;
+  if (digits.length >= 8 && digits.length <= 15) return `+${digits}`;
+  return '';
+}
+
+async function updateOrderPaymentInSupabase({ orderId, sessionId, patch }) {
+  const { url, serviceKey } = getSupabaseConfig();
+  if (!serviceKey) return { updated: false, reason: 'no_service_key' };
+
+  const headers = {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=minimal',
+  };
+
+  let query = '';
+  if (orderId) {
+    query = `id=eq.${encodeURIComponent(orderId)}`;
+  } else if (sessionId) {
+    query = `paiement_session_id=eq.${encodeURIComponent(sessionId)}`;
+  } else {
+    return { updated: false, reason: 'missing_key' };
+  }
+
+  // Ne jamais écraser un paiement déjà confirmé par un échec tardif
+  if (patch.paiement_statut === 'echoue') {
+    query += '&paiement_statut=neq.paye';
+  }
+
+  try {
+    const res = await fetch(`${url}/rest/v1/commandes?${query}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      return { updated: false, reason: `http_${res.status}` };
+    }
+    return { updated: true };
+  } catch {
+    return { updated: false, reason: 'network_error' };
+  }
+}
+
+module.exports = {
+  PUBLIC_ORIGIN,
+  getSasPayConfig,
+  getSupabaseConfig,
+  safeCheckoutUrl,
+  clampStr,
+  normalizePhone,
+  updateOrderPaymentInSupabase,
+};
