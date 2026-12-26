@@ -36,14 +36,13 @@ async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return res.status(405).json({ error: 'Méthode non autorisée.' });
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    return res.status(200).json({ ok: true, service: 'saspay-webhook' });
   }
 
-  const sp = getSasPayConfig();
-  if (!sp.webhookSecret) {
-    return res.status(503).json({ error: 'Webhook secret non configuré.' });
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'GET, HEAD, POST');
+    return res.status(405).json({ error: 'Méthode non autorisée.' });
   }
 
   let rawBody = '';
@@ -51,6 +50,20 @@ async function handler(req, res) {
     rawBody = await readRawBody(req);
   } catch {
     return res.status(400).json({ error: 'Corps de requête illisible.' });
+  }
+
+  const sp = getSasPayConfig();
+  if (!sp.webhookSecret) {
+    // Autoriser uniquement le ping de vérification lors de l'ajout de l'endpoint
+    // dans SasPay (aucune écriture en base de données).
+    const headerEvent = String(req.headers['x-webhook-event'] || '').toLowerCase();
+    let parsedProbe = null;
+    try { parsedProbe = rawBody ? JSON.parse(rawBody) : null; } catch { /* ignore */ }
+    const bodyEvent = String((parsedProbe && parsedProbe.event) || '').toLowerCase();
+    if (!rawBody.trim() || headerEvent === 'webhook.test' || bodyEvent === 'webhook.test' || bodyEvent === 'ping') {
+      return res.status(200).json({ ok: true, received: true, awaiting_secret: true });
+    }
+    return res.status(503).json({ error: 'Webhook secret non configuré.' });
   }
 
   const sig = req.headers['x-webhook-signature'];
