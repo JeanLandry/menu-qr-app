@@ -1245,7 +1245,15 @@
           <article class="kds-card ${cardCls} ${isLate && order.statut !== 'prete' ? 'is-late' : ''}">
             <div class="kds-card-top">
               <div>
-                <div class="kds-num tabular">#${escapeHtml(order.numero_commande)}</div>
+                <div class="kds-num tabular">#${escapeHtml(order.numero_commande)}${
+                  order.paiement_statut === 'paye'
+                    ? ` <span class="pay-pill is-paid">Payée</span>`
+                    : order.paiement_statut === 'en_attente'
+                    ? ` <span class="pay-pill is-pending">Attente</span>`
+                    : parsed.paymentMethod === 'caisse'
+                    ? ` <span class="pay-pill is-cash">À la caisse</span>`
+                    : ''
+                }</div>
                 <div class="kds-mode">${modeLabel}${clientName ? ` · ${escapeHtml(clientName)}` : ''}</div>
               </div>
               <span class="kds-timer tabular ${timerCls}">${mins < 1 ? 'À l’instant' : `+${mins} min`}</span>
@@ -1354,6 +1362,8 @@
                     ? `<span class="pay-pill is-pending">Attente paiement</span>`
                     : order.paiement_statut === 'echoue'
                     ? `<span class="pay-pill is-failed">Paiement échoué</span>`
+                    : parsed.paymentMethod === 'caisse'
+                    ? `<span class="pay-pill is-cash">À la caisse</span>`
                     : ''
                 }</div>
                 <div class="order-meta">${formatDateShort(order.created_at)} à ${formatTime(order.created_at)}</div>

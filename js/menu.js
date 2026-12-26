@@ -695,12 +695,10 @@
     if (items.length === 0) {
       $('cart-modal-items').innerHTML = `<p style="margin:12px 0;text-align:center;color:var(--ink-muted)">Votre panier est vide.</p>`;
       $('btn-confirm-order').disabled = true;
-      if ($('btn-pay-saspay')) $('btn-pay-saspay').disabled = true;
       return;
     }
 
     $('btn-confirm-order').disabled = false;
-    if ($('btn-pay-saspay')) $('btn-pay-saspay').disabled = false;
     $('cart-modal-items').innerHTML = items
       .map(
         (item) => `
@@ -1128,7 +1126,60 @@
 
   let lastOrderSubmitAt = 0;
 
-  async function submitOrder() {
+  function openPaymentChoiceModal() {
+    const { items, total } = getCartTotals();
+    if (items.length === 0) return;
+
+    if (!state.clientName || state.clientName.trim().length < 2) {
+      closeModal('cart-modal');
+      openWelcomeScreen();
+      return;
+    }
+
+    const isTakeaway = state.orderMode === 'emporter';
+    const ctxEl = $('pay-choice-context');
+    const totalEl = $('pay-choice-total');
+    const cashTitleEl = $('pay-cash-title');
+    const cashSubEl = $('pay-cash-sub');
+    const hintEl = $('pay-choice-hint');
+
+    if (ctxEl) {
+      ctxEl.textContent = isTakeaway
+        ? `À emporter${state.pickupTime ? ` · Retrait ${state.pickupTime}` : ''}`
+        : `Sur place · Table ${state.tableNum}`;
+    }
+    if (totalEl) totalEl.textContent = formatFCFA(total);
+    if (cashTitleEl) {
+      cashTitleEl.textContent = isTakeaway ? 'Payer à la caisse (au retrait)' : 'Payer à la caisse';
+    }
+    if (cashSubEl) {
+      cashSubEl.textContent = isTakeaway
+        ? 'Réglez directement à la caisse en récupérant votre commande.'
+        : `Vous êtes à la Table ${state.tableNum} : réglez en espèces ou sur place à la caisse.`;
+    }
+    if (hintEl) {
+      hintEl.textContent = isTakeaway
+        ? 'Votre commande est enregistrée dès votre choix.'
+        : `Table ${state.tableNum} : votre commande part directement en cuisine.`;
+    }
+
+    const cashBtn = $('btn-pay-cash');
+    const mobileBtn = $('btn-pay-saspay');
+    if (cashBtn) {
+      cashBtn.disabled = false;
+      if (cashTitleEl) cashTitleEl.textContent = isTakeaway ? 'Payer à la caisse (au retrait)' : 'Payer à la caisse';
+    }
+    if (mobileBtn) {
+      mobileBtn.disabled = false;
+      const mobileTitle = mobileBtn.querySelector('strong');
+      if (mobileTitle) mobileTitle.textContent = 'Payer par Mobile Money';
+    }
+
+    closeModal('cart-modal');
+    openModal('payment-choice-modal');
+  }
+
+  async function submitCashOrder() {
     const { items } = getCartTotals();
     if (items.length === 0) return;
 
@@ -1139,17 +1190,20 @@
     }
 
     if (!state.clientName || state.clientName.trim().length < 2) {
-      closeModal('cart-modal');
+      closeModal('payment-choice-modal');
       openWelcomeScreen();
       return;
     }
 
     lastOrderSubmitAt = now;
     const isTakeaway = state.orderMode === 'emporter';
-    const btn = $('btn-confirm-order');
-    btn.disabled = true;
-    const originalLabel = btn.innerHTML;
-    btn.textContent = 'Enregistrement…';
+    const btn = $('btn-pay-cash');
+    const mobileBtn = $('btn-pay-saspay');
+    const titleEl = $('pay-cash-title');
+    const originalTitle = titleEl ? titleEl.textContent : '';
+    if (btn) btn.disabled = true;
+    if (mobileBtn) mobileBtn.disabled = true;
+    if (titleEl) titleEl.textContent = 'Enregistrement…';
 
     try {
       const order = await createOrder({
@@ -1160,6 +1214,7 @@
         orderMode: state.orderMode,
         phone: isTakeaway ? state.phone : '',
         pickupTime: isTakeaway ? state.pickupTime : '',
+        paymentMethod: 'caisse',
       });
 
       const waUrl = buildWhatsAppUrl(order, state.restaurant);
@@ -1173,14 +1228,14 @@
       $('order-note').value = '';
       renderMenu();
       renderCartBar();
-      closeModal('cart-modal');
+      closeModal('payment-choice-modal');
 
       $('confirm-order-num').textContent = isTakeaway
         ? `Merci ${state.clientName} ! À emporter #${order.numero_commande}${state.pickupTime ? ` · Retrait ${state.pickupTime}` : ''}`
         : state.clientName
         ? `Merci ${state.clientName} ! Commande #${order.numero_commande} · Table ${order.table_num}`
         : `Commande #${order.numero_commande} · Table ${order.table_num}`;
-      $('confirm-order-total').textContent = formatFCFA(order.total_fcfa);
+      $('confirm-order-total').textContent = `${formatFCFA(order.total_fcfa)} · À la caisse`;
       $('confirm-wa-link').href = waUrl;
       openModal('confirm-modal');
 
@@ -1188,8 +1243,9 @@
     } catch (err) {
       showToast(err.message || 'Impossible d’enregistrer la commande');
     } finally {
-      btn.disabled = false;
-      btn.innerHTML = originalLabel;
+      if (btn) btn.disabled = false;
+      if (mobileBtn) mobileBtn.disabled = false;
+      if (titleEl) titleEl.textContent = originalTitle || 'Payer à la caisse';
     }
   }
 
@@ -1206,7 +1262,7 @@
     }
 
     if (!state.clientName || state.clientName.trim().length < 2) {
-      closeModal('cart-modal');
+      closeModal('payment-choice-modal');
       openWelcomeScreen();
       return;
     }
@@ -1214,11 +1270,12 @@
     lastOrderSubmitAt = now;
     const isTakeaway = state.orderMode === 'emporter';
     const btn = $('btn-pay-saspay');
-    const waBtn = $('btn-confirm-order');
+    const cashBtn = $('btn-pay-cash');
+    const titleEl = btn ? btn.querySelector('strong') : null;
     if (btn) btn.disabled = true;
-    if (waBtn) waBtn.disabled = true;
-    const originalText = btn ? btn.textContent : '';
-    if (btn) btn.textContent = 'Connexion au paiement sécurisé…';
+    if (cashBtn) cashBtn.disabled = true;
+    const originalText = titleEl ? titleEl.textContent : '';
+    if (titleEl) titleEl.textContent = 'Connexion au paiement sécurisé…';
 
     try {
       const res = await fetch('/api/saspay/create-checkout', {
@@ -1241,7 +1298,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.checkout_url || !data.session_id) {
-        throw new Error(data.error || 'Paiement mobile indisponible. Utilisez WhatsApp.');
+        throw new Error(data.error || 'Paiement mobile indisponible. Choisissez « Payer à la caisse ».');
       }
 
       try {
@@ -1257,11 +1314,9 @@
       window.location.href = data.checkout_url;
     } catch (err) {
       showToast(err.message || 'Impossible de lancer le paiement en ligne.');
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = originalText || 'Payer en ligne (Mobile Money)';
-      }
-      if (waBtn) waBtn.disabled = false;
+      if (btn) btn.disabled = false;
+      if (cashBtn) cashBtn.disabled = false;
+      if (titleEl) titleEl.textContent = originalText || 'Payer par Mobile Money';
     }
   }
 
@@ -1397,9 +1452,19 @@
       openModal('cart-modal');
     });
 
-    $('btn-confirm-order').addEventListener('click', submitOrder);
+    $('btn-confirm-order').addEventListener('click', openPaymentChoiceModal);
+    if ($('btn-pay-cash')) {
+      $('btn-pay-cash').addEventListener('click', submitCashOrder);
+    }
     if ($('btn-pay-saspay')) {
       $('btn-pay-saspay').addEventListener('click', submitSasPayOrder);
+    }
+    if ($('btn-back-to-cart')) {
+      $('btn-back-to-cart').addEventListener('click', () => {
+        closeModal('payment-choice-modal');
+        renderCartModal();
+        openModal('cart-modal');
+      });
     }
 
     document.querySelectorAll('[data-close]').forEach((btn) => {

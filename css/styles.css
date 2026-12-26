@@ -4150,6 +4150,120 @@ a {
   color: #991B1B;
   border: 1px solid #FECACA;
 }
+.pay-pill.is-cash {
+  background: #F5F0E6;
+  color: #5C4312;
+  border: 1px solid #DFC793;
+}
+
+/* ---- Modale Choix de Paiement (étape après Commander) ---- */
+.pay-choice-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: #FAF5EB;
+  border: 1px solid #E6D8BE;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+.pay-choice-summary strong {
+  font-size: 18px;
+  color: var(--ink);
+}
+.pay-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pay-choice-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px;
+  border-radius: 16px;
+  border: 1.5px solid #E2D9C8;
+  background: #FFFFFF;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.pay-choice-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(20, 18, 16, 0.08);
+}
+.pay-choice-card:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.pay-choice-card.is-cash {
+  border-color: #D9CCB3;
+  background: #FFFDF8;
+}
+.pay-choice-card.is-cash:hover:not(:disabled) {
+  border-color: #141210;
+}
+.pay-choice-card.is-cash .pay-choice-icon {
+  background: #F4EFE4;
+  color: #141210;
+  border: 1px solid #E0D2B8;
+}
+.pay-choice-card.is-mobile {
+  border-color: #D49A1A;
+  background: #141210;
+  color: #FBF8F3;
+}
+.pay-choice-card.is-mobile:hover:not(:disabled) {
+  background: #211C17;
+}
+.pay-choice-card.is-mobile .pay-choice-icon {
+  background: rgba(212, 154, 26, 0.18);
+  color: #F5C95B;
+  border: 1px solid rgba(245, 201, 91, 0.5);
+}
+.pay-choice-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pay-choice-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pay-choice-text strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+.pay-choice-card.is-mobile .pay-choice-text strong {
+  color: #F5C95B;
+}
+.pay-choice-text span {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--ink-secondary);
+}
+.pay-choice-card.is-mobile .pay-choice-text span {
+  color: #D9CFC0;
+}
+.pay-choice-arrow {
+  flex-shrink: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.7;
+}
 
 
 

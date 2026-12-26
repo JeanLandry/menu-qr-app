@@ -552,12 +552,13 @@ window.AppStore = (() => {
       orderMode: 'table',
       phone: '',
       pickupTime: '',
+      paymentMethod: '',
       noteText: '',
     };
     if (!text) return empty;
 
-    // Supporte "Client : Nom | Mode : À emporter | Tél : ... | Retrait : ... | note"
-    if (!/^Client\s*:/i.test(text) && !/^Mode\s*:/i.test(text)) {
+    // Supporte "Client : Nom | Mode : À emporter | Tél : ... | Retrait : ... | Paiement : ... | note"
+    if (!/^Client\s*:/i.test(text) && !/^Mode\s*:/i.test(text) && !/^Paiement\s*:/i.test(text)) {
       return { ...empty, noteText: text };
     }
 
@@ -569,18 +570,21 @@ window.AppStore = (() => {
       const mMode = part.match(/^Mode\s*:\s*(.+)$/i);
       const mTel = part.match(/^T[eé]l\s*:\s*(.+)$/i);
       const mRetrait = part.match(/^Retrait\s*:\s*(.+)$/i);
+      const mPay = part.match(/^Paiement\s*:\s*(.+)$/i);
       if (mClient) out.clientName = mClient[1].trim();
       else if (mMode) {
         out.orderMode = /emporter/i.test(mMode[1]) ? 'emporter' : 'table';
       } else if (mTel) out.phone = mTel[1].trim();
       else if (mRetrait) out.pickupTime = mRetrait[1].trim();
-      else if (part.trim()) extra.push(part.trim());
+      else if (mPay) {
+        out.paymentMethod = /caisse|esp[eè]ces|retrait/i.test(mPay[1]) ? 'caisse' : 'mobile';
+      } else if (part.trim()) extra.push(part.trim());
     }
     out.noteText = extra.join(' | ');
     return out;
   }
 
-  function composeOrderNote({ clientName = '', orderMode = 'table', phone = '', pickupTime = '', noteClient = '' }) {
+  function composeOrderNote({ clientName = '', orderMode = 'table', phone = '', pickupTime = '', paymentMethod = '', noteClient = '' }) {
     const clean = (v, maxLen = 80) => clampText(v, maxLen).replace(/[|\r\n]+/g, ' ');
     const segments = [];
     const name = clean(clientName, 60);
@@ -594,11 +598,16 @@ window.AppStore = (() => {
       if (tel) segments.push(`Tél : ${tel}`);
       if (pickup) segments.push(`Retrait : ${pickup}`);
     }
+    if (paymentMethod === 'caisse') {
+      segments.push(orderMode === 'emporter' ? 'Paiement : À la caisse (au retrait)' : 'Paiement : À la caisse');
+    } else if (paymentMethod === 'mobile') {
+      segments.push('Paiement : Mobile Money (SasPay)');
+    }
     if (note) segments.push(note);
     return segments.length ? segments.join(' | ').slice(0, 500) : null;
   }
 
-  async function createOrder({ tableNum, items, noteClient, clientName = '', orderMode = 'table', phone = '', pickupTime = '' }) {
+  async function createOrder({ tableNum, items, noteClient, clientName = '', orderMode = 'table', phone = '', pickupTime = '', paymentMethod = '' }) {
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error('Votre panier est vide.');
     }
@@ -613,6 +622,7 @@ window.AppStore = (() => {
       orderMode: isTakeaway ? 'emporter' : 'table',
       phone,
       pickupTime,
+      paymentMethod,
       noteClient,
     });
     const cleanItems = items.map((item) => {
@@ -738,6 +748,13 @@ window.AppStore = (() => {
     }
     if (clientName) {
       lines.push(`👤 *Client : ${clientName}*`);
+    }
+    if (order.paiement_statut === 'paye') {
+      lines.push('💳 *Paiement : Payée en ligne (Mobile Money)*');
+    } else if (parsed.paymentMethod === 'caisse') {
+      lines.push(isTakeaway ? '💵 *Paiement : À la caisse (au retrait)*' : '💵 *Paiement : À la caisse*');
+    } else if (parsed.paymentMethod === 'mobile') {
+      lines.push('💳 *Paiement : Mobile Money (SasPay)*');
     }
     lines.push(
       '',
