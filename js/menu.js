@@ -531,9 +531,19 @@
     const totalVisibleDishes = lotsData.reduce((s, e) => s + e.totalDishes, 0);
     const allExpanded = lotsData.every((e) => state.expandedLots.has(e.lot.id));
 
+    const getLotCountLabel = (lot, count) => {
+      if (lot.id === 'lot-boissons' || /boisson|jus|soda|bi[eè]re|vin/i.test(lot.nom || '')) {
+        return `${count} ${count > 1 ? 'boissons' : 'boisson'}`;
+      }
+      if (lot.id === 'lot-petit-dej' || /petit[- ]?d[eé]j/i.test(lot.nom || '')) {
+        return `${count} choix`;
+      }
+      return `${count} ${count > 1 ? 'plats' : 'plat'}`;
+    };
+
     const toolbarHtml = !query && lotsData.length > 1
       ? `<div class="lots-toolbar">
-           <span class="lots-toolbar-count tabular">${lotsData.length} catégories · ${totalVisibleDishes} plats</span>
+           <span class="lots-toolbar-count tabular">${lotsData.length} catégories · ${totalVisibleDishes} choix</span>
            <button id="btn-toggle-all-lots" type="button" class="lots-toggle-all">${allExpanded ? 'Tout fermer' : 'Tout ouvrir'}</button>
          </div>`
       : '';
@@ -576,7 +586,7 @@
               </div>
               <div class="menu-lot-meta">
                 ${inCartQty > 0 ? `<span class="menu-lot-cart-pill tabular">${inCartQty}</span>` : ''}
-                <span class="menu-lot-count tabular">${totalDishes} ${totalDishes > 1 ? 'plats' : 'plat'}</span>
+                <span class="menu-lot-count tabular">${getLotCountLabel(lot, totalDishes)}</span>
                 <svg class="menu-lot-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
