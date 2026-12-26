@@ -83,13 +83,16 @@ module.exports = async (req, res) => {
 
   let order;
   try {
+    const rpcHeaders = {
+      apikey: dbKey,
+      'Content-Type': 'application/json',
+    };
+    if (sb.serviceKey || dbKey.startsWith('eyJ')) {
+      rpcHeaders.Authorization = `Bearer ${dbKey}`;
+    }
     const rpcRes = await fetch(`${sb.url}/rest/v1/rpc/creer_commande`, {
       method: 'POST',
-      headers: {
-        apikey: dbKey,
-        Authorization: `Bearer ${dbKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers: rpcHeaders,
       body: JSON.stringify({
         p_restaurant_id: sb.restaurantId,
         p_table_num: tableNum,

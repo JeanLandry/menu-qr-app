@@ -1,5 +1,6 @@
 /* Shared server-side helpers for SasPay integration (never exposed as a route) */
 const DEFAULT_SUPABASE_URL = 'https://csnpydxzsceiwprnuphe.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_8enHEhXHu1tnfLm-YK6vlg_vCSRkCcl';
 const DEFAULT_RESTAURANT_ID = '11111111-1111-4111-8111-111111111111';
 const PUBLIC_ORIGIN = 'https://www.petitdakar.app';
 
@@ -24,7 +25,7 @@ function getSasPayConfig() {
 function getSupabaseConfig() {
   return {
     url: String(process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, ''),
-    anonKey: String(process.env.SUPABASE_ANON_KEY || '').trim(),
+    anonKey: String(process.env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim(),
     serviceKey: String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
     restaurantId: String(process.env.RESTAURANT_ID || DEFAULT_RESTAURANT_ID).trim(),
   };
