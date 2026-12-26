@@ -644,21 +644,37 @@ window.AppStore = (() => {
     if (remoteReady) {
       const { url, restaurantId } = sbCfg();
       try {
-        const res = await fetch(`${url}/rest/v1/rpc/creer_commande`, {
+        const rpcPayload = {
+          p_restaurant_id: restaurantId,
+          p_table_num: safeTable,
+          p_items: cleanItems.map((i) => ({
+            plat_id: i.plat_id,
+            variant_id: i.variant_id,
+            side: i.side,
+            quantite: i.quantite,
+          })),
+          p_note_client: composedNote,
+        };
+        let res = await fetch(`${url}/rest/v1/rpc/creer_commande`, {
           method: 'POST',
           headers: publicHeaders(),
-          body: JSON.stringify({
-            p_restaurant_id: restaurantId,
-            p_table_num: safeTable,
-            p_items: cleanItems.map((i) => ({
-              plat_id: i.plat_id,
-              variant_id: i.variant_id,
-              side: i.side,
-              quantite: i.quantite,
-            })),
-            p_note_client: composedNote,
-          }),
+          body: JSON.stringify(rpcPayload),
         });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          if (errData && (errData.code === 'PGRST203' || /Could not choose the best candidate function/i.test(errData.message || ''))) {
+            res = await fetch(`${url}/rest/v1/rpc/creer_commande`, {
+              method: 'POST',
+              headers: publicHeaders(),
+              body: JSON.stringify({
+                ...rpcPayload,
+                p_mode_paiement: paymentMethod || null,
+                p_reference_paiement: null,
+                p_transaction_ref: null,
+              }),
+            });
+          }
+        }
         if (res.ok) {
           const row = await res.json();
           if (channel) channel.postMessage({ key: KEYS.orders, at: Date.now(), remote: true });

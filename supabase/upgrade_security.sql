@@ -187,6 +187,8 @@ SET
 WHERE id = 'restaurant-assets';
 
 -- 6. Renforcer la RPC creer_commande (anti-DoS, anti-spam, limites strictes, validation UUID)
+--    Supprime d'abord l'ancienne surcharge à 7 paramètres si présente (évite l'erreur PGRST203).
+DROP FUNCTION IF EXISTS public.creer_commande(UUID, INTEGER, JSONB, TEXT, TEXT, TEXT, TEXT);
 CREATE OR REPLACE FUNCTION public.creer_commande(
   p_restaurant_id UUID,
   p_table_num     INTEGER,

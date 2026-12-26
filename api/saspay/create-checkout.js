@@ -90,20 +90,40 @@ module.exports = async (req, res) => {
     if (sb.serviceKey || dbKey.startsWith('eyJ')) {
       rpcHeaders.Authorization = `Bearer ${dbKey}`;
     }
-    const rpcRes = await fetch(`${sb.url}/rest/v1/rpc/creer_commande`, {
+    const baseRpcPayload = {
+      p_restaurant_id: sb.restaurantId,
+      p_table_num: tableNum,
+      p_items: cleanRpcItems,
+      p_note_client: composedNote,
+    };
+    let rpcRes = await fetch(`${sb.url}/rest/v1/rpc/creer_commande`, {
       method: 'POST',
       headers: rpcHeaders,
-      body: JSON.stringify({
-        p_restaurant_id: sb.restaurantId,
-        p_table_num: tableNum,
-        p_items: cleanRpcItems,
-        p_note_client: composedNote,
-      }),
+      body: JSON.stringify(baseRpcPayload),
     });
+    let errData = null;
     if (!rpcRes.ok) {
-      const errData = await rpcRes.json().catch(() => ({}));
+      errData = await rpcRes.json().catch(() => ({}));
+      const msg = String((errData && errData.message) || '');
+      if (errData && (errData.code === 'PGRST203' || /Could not choose the best candidate function/i.test(msg))) {
+        rpcRes = await fetch(`${sb.url}/rest/v1/rpc/creer_commande`, {
+          method: 'POST',
+          headers: rpcHeaders,
+          body: JSON.stringify({
+            ...baseRpcPayload,
+            p_mode_paiement: 'saspay',
+            p_reference_paiement: null,
+            p_transaction_ref: null,
+          }),
+        });
+        if (!rpcRes.ok) {
+          errData = await rpcRes.json().catch(() => ({}));
+        }
+      }
+    }
+    if (!rpcRes.ok) {
       return res.status(400).json({
-        error: errData.message || 'Impossible de créer la commande.',
+        error: (errData && errData.message) || 'Impossible de créer la commande.',
       });
     }
     order = await rpcRes.json();
