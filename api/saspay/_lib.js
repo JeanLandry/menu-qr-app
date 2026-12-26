@@ -72,10 +72,12 @@ async function updateOrderPaymentInSupabase({ orderId, sessionId, patch }) {
 
   const headers = {
     apikey: serviceKey,
-    Authorization: `Bearer ${serviceKey}`,
     'Content-Type': 'application/json',
     Prefer: 'return=minimal',
   };
+  if (serviceKey.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${serviceKey}`;
+  }
 
   let query = '';
   if (orderId) {
