@@ -734,9 +734,15 @@
     if (!wrap || !listEl) return;
 
     const cats = getCategories();
+    const catLabel = (c) => `${c.slug_key || ''} ${c.nom || ''} ${c.groupe || ''}`;
     const drinkCatIds = new Set(
       cats
-        .filter((c) => /boisson|jus|rafra|chaude|caf/i.test(`${c.id || ''} ${c.nom || ''}`))
+        .filter((c) => /boisson|jus|soda|eau|rafra|bi[eè]re|vin|chaude|caf[eé]/i.test(catLabel(c)))
+        .map((c) => c.id)
+    );
+    const coldDrinkCatIds = new Set(
+      cats
+        .filter((c) => /jus|soda|eau|rafra/i.test(`${c.slug_key || ''} ${c.nom || ''}`))
         .map((c) => c.id)
     );
     if (!drinkCatIds.size || !cartItems.length) {
@@ -753,9 +759,13 @@
       return;
     }
 
-    const suggestions = state.plats
-      .filter((p) => p.disponible && drinkCatIds.has(p.categorie_id))
-      .slice(0, 3);
+    const coldSuggestions = state.plats.filter(
+      (p) => p.disponible && coldDrinkCatIds.has(p.categorie_id)
+    );
+    const pool = coldSuggestions.length
+      ? coldSuggestions
+      : state.plats.filter((p) => p.disponible && drinkCatIds.has(p.categorie_id));
+    const suggestions = pool.slice(0, 3);
     if (!suggestions.length) {
       wrap.classList.add('hidden');
       return;
