@@ -155,6 +155,9 @@ module.exports = async (req, res) => {
     returnParams.set('table', String(order.table_num || tableNum));
   }
   returnParams.set('paid_order', String(order.numero_commande || ''));
+  if (order.id) {
+    returnParams.set('oid', String(order.id));
+  }
 
   const payload = {
     amount: totalFcfa.toFixed(2),

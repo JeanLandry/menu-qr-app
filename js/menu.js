@@ -1242,13 +1242,22 @@
       renderCartBar();
       closeModal('payment-choice-modal');
 
+      $('confirm-modal-title').textContent = 'Commande enregistrée';
       $('confirm-order-num').textContent = isTakeaway
         ? `Merci ${state.clientName} ! À emporter #${order.numero_commande}${state.pickupTime ? ` · Retrait ${state.pickupTime}` : ''}`
         : state.clientName
         ? `Merci ${state.clientName} ! Commande #${order.numero_commande} · Table ${order.table_num}`
         : `Commande #${order.numero_commande} · Table ${order.table_num}`;
       $('confirm-order-total').textContent = `${formatFCFA(order.total_fcfa)} · À la caisse`;
-      $('confirm-wa-link').href = waUrl;
+      const descEl = $('confirm-order-desc');
+      if (descEl) {
+        descEl.textContent = 'Appuyez ci-dessous pour envoyer votre commande sur WhatsApp si la fenêtre ne s’est pas ouverte automatiquement.';
+      }
+      const waLink = $('confirm-wa-link');
+      if (waLink) {
+        waLink.href = waUrl;
+        waLink.classList.remove('hidden');
+      }
       openModal('confirm-modal');
 
       window.open(waUrl, '_blank', 'noopener,noreferrer');
@@ -1315,6 +1324,7 @@
 
       try {
         sessionStorage.setItem(SASPAY_SESSION_KEY, data.session_id);
+        localStorage.setItem(SASPAY_SESSION_KEY, data.session_id);
       } catch { /* ignore */ }
 
       if (data.order) {
@@ -1335,36 +1345,77 @@
   async function checkPendingSasPayReturn() {
     const params = new URLSearchParams(window.location.search);
     const paidOrder = params.get('paid_order');
-    const urlSession = params.get('session_id') || params.get('checkout_session_id');
-    let sessionId = urlSession || '';
+    const urlOrderId = params.get('oid') || params.get('order_id') || '';
+    const urlSession = params.get('session_id') || params.get('checkout_session_id') || '';
+    let sessionId = urlSession;
     if (!sessionId) {
-      try { sessionId = sessionStorage.getItem(SASPAY_SESSION_KEY) || ''; } catch { /* ignore */ }
+      try { sessionId = sessionStorage.getItem(SASPAY_SESSION_KEY) || localStorage.getItem(SASPAY_SESSION_KEY) || ''; } catch { /* ignore */ }
     }
-    if (!paidOrder && !urlSession) return;
-    if (!sessionId) {
-      showToast(`Retour commande #${paidOrder} — vérification en cours…`);
+    if (!paidOrder && !urlOrderId && !urlSession) return;
+
+    const verifyQuery = sessionId
+      ? `session_id=${encodeURIComponent(sessionId)}`
+      : (urlOrderId ? `order_id=${encodeURIComponent(urlOrderId)}` : '');
+
+    if (!verifyQuery) {
+      closeWelcomeScreen();
+      showToast(`Retour commande #${paidOrder} — vérification du paiement en cours…`);
       return;
     }
 
-    try {
-      const res = await fetch(`/api/saspay/verify?session_id=${encodeURIComponent(sessionId)}`);
-      const data = await res.json().catch(() => ({}));
-      try { sessionStorage.removeItem(SASPAY_SESSION_KEY); } catch { /* ignore */ }
-
+    const cleanReturnParams = () => {
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete('paid_order');
+      cleanUrl.searchParams.delete('oid');
+      cleanUrl.searchParams.delete('order_id');
       cleanUrl.searchParams.delete('session_id');
       cleanUrl.searchParams.delete('checkout_session_id');
+      cleanUrl.searchParams.delete('paiement');
       window.history.replaceState({}, '', cleanUrl.toString());
+    };
+
+    try {
+      let data = {};
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const res = await fetch(`/api/saspay/verify?${verifyQuery}`);
+        data = await res.json().catch(() => ({}));
+        if (data.paid) break;
+        const st = String(data.status || '').toUpperCase();
+        if (st === 'EXPIRED' || st === 'CANCELLED' || st === 'FAILED' || res.status === 404 || res.status === 400) {
+          break;
+        }
+        if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
+
+      try {
+        sessionStorage.removeItem(SASPAY_SESSION_KEY);
+        localStorage.removeItem(SASPAY_SESSION_KEY);
+      } catch { /* ignore */ }
+      cleanReturnParams();
 
       if (data.paid) {
+        closeWelcomeScreen();
+        const splash = $('astou-splash');
+        if (splash) splash.classList.add('hidden');
         const num = data.numero_commande || paidOrder || '';
-        $('confirm-order-num').textContent = `Paiement confirmé ! Commande #${num}`;
-        $('confirm-order-total').textContent = data.amount ? `${Math.round(Number(data.amount))} FCFA` : 'Payée';
+        const titleEl = $('confirm-modal-title');
+        if (titleEl) titleEl.textContent = 'Paiement effectué avec succès';
+        $('confirm-order-num').textContent = num ? `Commande #${num} · Payée` : 'Commande payée';
+        $('confirm-order-total').textContent = data.amount
+          ? formatFCFA(Math.round(Number(data.amount)))
+          : 'Payée';
+        const descEl = $('confirm-order-desc');
+        if (descEl) {
+          descEl.textContent = 'Merci ! Votre paiement Mobile Money est confirmé. Votre commande a été transmise directement à la cuisine.';
+        }
+        const waLink = $('confirm-wa-link');
+        if (waLink) waLink.classList.add('hidden');
         openModal('confirm-modal');
-        showToast('Paiement Mobile Money confirmé !');
+        showToast('Paiement effectué avec succès !');
       } else {
-        showToast('Paiement en attente ou annulé. Vous pouvez réessayer ou payer sur place.');
+        showToast('Paiement en attente ou annulé. Vous pouvez réessayer ou payer à la caisse.');
       }
     } catch {
       showToast('Vérification du paiement indisponible pour le moment.');
@@ -1612,12 +1663,19 @@
   const urlParams = new URLSearchParams(window.location.search);
   const isPaymentReturn =
     urlParams.get('paiement') === 'retour' ||
-    Boolean(urlParams.get('paid_order') || urlParams.get('session_id') || urlParams.get('checkout_session_id'));
+    Boolean(
+      urlParams.get('paid_order') ||
+      urlParams.get('oid') ||
+      urlParams.get('order_id') ||
+      urlParams.get('session_id') ||
+      urlParams.get('checkout_session_id')
+    );
   const alreadyWelcomed = (() => {
     try { return sessionStorage.getItem(WELCOMED_SESSION_KEY) === '1'; } catch { return false; }
   })();
   const shouldOpenWelcome =
-    !alreadyWelcomed || !state.clientName || urlMode === 'reservation' || urlMode === 'reserver' || urlMode === 'emporter';
+    !isPaymentReturn &&
+    (!alreadyWelcomed || !state.clientName || urlMode === 'reservation' || urlMode === 'reserver' || urlMode === 'emporter');
 
   function initAstouIntroSplash(onClosed) {
     const splash = $('astou-splash');
