@@ -36,12 +36,17 @@ async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Allow', 'GET, HEAD, POST, OPTIONS');
+    return res.status(204).end();
+  }
+
   if (req.method === 'GET' || req.method === 'HEAD') {
     return res.status(200).json({ ok: true, service: 'saspay-webhook' });
   }
 
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'GET, HEAD, POST');
+    res.setHeader('Allow', 'GET, HEAD, POST, OPTIONS');
     return res.status(405).json({ error: 'Méthode non autorisée.' });
   }
 
@@ -54,13 +59,19 @@ async function handler(req, res) {
 
   const sp = getSasPayConfig();
   if (!sp.webhookSecret) {
-    // Autoriser uniquement le ping de vérification lors de l'ajout de l'endpoint
-    // dans SasPay (aucune écriture en base de données).
+    // Aucun secret configuré : aucune écriture en base n'est possible.
+    // On répond 503 uniquement aux vrais événements financiers (pour que SasPay
+    // les retente après ajout du secret) et 200 OK aux pings de vérification.
     const headerEvent = String(req.headers['x-webhook-event'] || '').toLowerCase();
     let parsedProbe = null;
     try { parsedProbe = rawBody ? JSON.parse(rawBody) : null; } catch { /* ignore */ }
-    const bodyEvent = String((parsedProbe && parsedProbe.event) || '').toLowerCase();
-    if (!rawBody.trim() || headerEvent === 'webhook.test' || bodyEvent === 'webhook.test' || bodyEvent === 'ping') {
+    const bodyEvent = String((parsedProbe && (parsedProbe.event || parsedProbe.type)) || '').toLowerCase();
+    const evt = bodyEvent || headerEvent;
+    const isRealEvent =
+      evt.startsWith('transaction.') ||
+      evt.startsWith('settlement.') ||
+      evt.startsWith('wallet_transfer.');
+    if (!isRealEvent) {
       return res.status(200).json({ ok: true, received: true, awaiting_secret: true });
     }
     return res.status(503).json({ error: 'Webhook secret non configuré.' });
