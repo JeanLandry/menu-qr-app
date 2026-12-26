@@ -190,8 +190,16 @@ module.exports = async (req, res) => {
     const spJson = await spRes.json().catch(() => ({}));
     const sessionData = spJson.data || spJson;
     if (!spRes.ok || !sessionData.checkout_url || !sessionData.id) {
+      const rawDetail =
+        (spJson && spJson.error && (spJson.error.detail || spJson.error.message)) ||
+        (spJson && (spJson.detail || spJson.message)) ||
+        '';
+      const safeDetail = clampStr(rawDetail, 180);
       return res.status(502).json({
-        error: 'Impossible d’ouvrir la page de paiement SasPay. Vous pouvez commander via WhatsApp.',
+        error: safeDetail
+          ? `SasPay a refusé le paiement (${spRes.status}) : ${safeDetail}`
+          : `Impossible d’ouvrir la page de paiement SasPay (${spRes.status}). Vous pouvez commander via WhatsApp.`,
+        saspay_status: spRes.status,
       });
     }
 

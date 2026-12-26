@@ -94,7 +94,11 @@ async function handler(req, res) {
   const data = payload.data || {};
   const metadata = data.metadata || {};
   const orderId = metadata.order_id ? String(metadata.order_id) : null;
-  const sessionId = data.checkout_session_id || data.session_id || null;
+  const sessionId =
+    data.checkout_session_id ||
+    data.session_id ||
+    (data.checkout_session && data.checkout_session.id) ||
+    null;
 
   if (event === 'transaction.success') {
     await updateOrderPaymentInSupabase({

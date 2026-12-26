@@ -1600,7 +1600,9 @@
 
   // Afficher le formulaire d'accueil (Sur place / À emporter / Réserver) à chaque ouverture
   const urlParams = new URLSearchParams(window.location.search);
-  const isPaymentReturn = urlParams.get('paiement') === 'retour';
+  const isPaymentReturn =
+    urlParams.get('paiement') === 'retour' ||
+    Boolean(urlParams.get('paid_order') || urlParams.get('session_id') || urlParams.get('checkout_session_id'));
   const alreadyWelcomed = (() => {
     try { return sessionStorage.getItem(WELCOMED_SESSION_KEY) === '1'; } catch { return false; }
   })();
