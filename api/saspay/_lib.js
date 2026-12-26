@@ -35,7 +35,13 @@ function safeCheckoutUrl(rawUrl, expectedHost) {
   try {
     const parsed = new URL(String(rawUrl || '').trim());
     if (parsed.protocol !== 'https:') return '';
-    if (parsed.hostname === expectedHost || parsed.hostname === 'pay.saspay.me' || parsed.hostname === 'sandbox-checkout.saspay.me') {
+    if (parsed.username || parsed.password) return '';
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === String(expectedHost || '').toLowerCase() ||
+      host === 'saspay.me' ||
+      host.endsWith('.saspay.me')
+    ) {
       return parsed.href;
     }
     return '';
