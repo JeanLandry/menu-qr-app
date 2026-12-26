@@ -914,7 +914,7 @@
     setWelcomeMode(state.welcomeMode);
   }
 
-  function openWelcomeScreen(initialMode = null) {
+  function openWelcomeScreen(initialMode = null, options = {}) {
     const screen = $('welcome-screen');
     if (!screen) return;
     if (initialMode) {
@@ -928,10 +928,12 @@
     $('welcome-error').classList.add('hidden');
     screen.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
-    setTimeout(() => {
-      const nameInput = $('welcome-name');
-      if (nameInput) nameInput.focus();
-    }, 60);
+    if (options.autoFocus !== false) {
+      setTimeout(() => {
+        const nameInput = $('welcome-name');
+        if (nameInput) nameInput.focus();
+      }, 60);
+    }
   }
 
   function closeWelcomeScreen() {
@@ -1597,14 +1599,75 @@
   checkPendingSasPayReturn();
 
   // Afficher le formulaire d'accueil (Sur place / À emporter / Réserver) à chaque ouverture
+  const urlParams = new URLSearchParams(window.location.search);
+  const isPaymentReturn = urlParams.get('paiement') === 'retour';
   const alreadyWelcomed = (() => {
     try { return sessionStorage.getItem(WELCOMED_SESSION_KEY) === '1'; } catch { return false; }
   })();
-  if (!alreadyWelcomed || !state.clientName || urlMode === 'reservation' || urlMode === 'reserver' || urlMode === 'emporter') {
-    openWelcomeScreen(urlMode === 'reserver' ? 'reservation' : (urlMode === 'reservation' || urlMode === 'emporter' ? urlMode : null));
+  const shouldOpenWelcome =
+    !alreadyWelcomed || !state.clientName || urlMode === 'reservation' || urlMode === 'reserver' || urlMode === 'emporter';
+
+  function initAstouIntroSplash(onClosed) {
+    const splash = $('astou-splash');
+    if (!splash || isPaymentReturn) {
+      if (splash) splash.classList.add('hidden');
+      if (typeof onClosed === 'function') onClosed();
+      return;
+    }
+
+    let closed = false;
+    let timerId = null;
+
+    function finish() {
+      if (closed) return;
+      closed = true;
+      if (timerId) clearTimeout(timerId);
+      document.removeEventListener('keydown', onKey);
+      splash.classList.add('is-leaving');
+      setTimeout(() => {
+        splash.classList.add('hidden');
+        if (typeof onClosed === 'function') onClosed();
+      }, 400);
+    }
+
+    function onKey(ev) {
+      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Escape') {
+        ev.preventDefault();
+        finish();
+      }
+    }
+
+    document.body.style.overflow = 'hidden';
+    const enterBtn = $('astou-splash-enter');
+    if (enterBtn) {
+      enterBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        finish();
+      });
+    }
+    splash.addEventListener('click', finish);
+    document.addEventListener('keydown', onKey);
+    timerId = setTimeout(finish, 2400);
+  }
+
+  if (shouldOpenWelcome) {
+    openWelcomeScreen(
+      urlMode === 'reserver' ? 'reservation' : (urlMode === 'reservation' || urlMode === 'emporter' ? urlMode : null),
+      { autoFocus: false }
+    );
   } else {
     closeWelcomeScreen();
   }
+
+  initAstouIntroSplash(() => {
+    const welcomeEl = $('welcome-screen');
+    if (welcomeEl && !welcomeEl.classList.contains('hidden')) {
+      const nameInput = $('welcome-name');
+      if (nameInput) nameInput.focus();
+    } else {
+      document.body.style.overflow = '';
+    }
+  });
 
   // Synchronisation silencieuse avec Supabase (prix, disponibilités, photos en direct)
   loadRemoteMenu().then((loaded) => {
