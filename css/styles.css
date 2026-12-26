@@ -2355,9 +2355,9 @@ a {
 }
 
 .welcome-monogram {
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 14px;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 12px;
   border-radius: 17px;
   background: #141210;
   color: #F5C95B;
@@ -2367,6 +2367,19 @@ a {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 22px;
+}
+
+.welcome-greeting {
+  display: inline-block;
+  margin: 0 auto 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #FFF6DD;
+  border: 1px solid rgba(212, 154, 26, 0.65);
+  color: #7A4B00;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
 .welcome-title {
@@ -2379,7 +2392,7 @@ a {
 }
 
 .welcome-sub {
-  margin: 8px 0 22px;
+  margin: 7px 0 18px;
   font-size: 13.5px;
   line-height: 1.45;
   color: var(--ink-secondary);
