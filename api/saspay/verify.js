@@ -1,6 +1,8 @@
 const {
   getSasPayConfig,
   updateOrderPaymentInSupabase,
+  shouldForwardLegacyRequest,
+  forwardToPublicOrigin,
 } = require('./_lib');
 
 module.exports = async (req, res) => {
@@ -12,14 +14,25 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: 'Méthode non autorisée.' });
   }
 
-  const sp = getSasPayConfig();
-  if (!sp.configured) {
-    return res.status(503).json({ error: 'SasPay non configuré.' });
-  }
-
   const sessionId = String((req.query && req.query.session_id) || '').trim();
   if (!/^[a-zA-Z0-9\-_=]{6,120}$/.test(sessionId)) {
     return res.status(400).json({ error: 'Identifiant de session invalide.' });
+  }
+
+  const sp = getSasPayConfig();
+  if (!sp.configured) {
+    if (shouldForwardLegacyRequest(req)) {
+      try {
+        return await forwardToPublicOrigin(
+          req,
+          res,
+          `/api/saspay/verify?session_id=${encodeURIComponent(sessionId)}`
+        );
+      } catch {
+        return res.status(502).json({ error: 'Vérification impossible pour le moment.' });
+      }
+    }
+    return res.status(503).json({ error: 'SasPay non configuré.' });
   }
 
   try {

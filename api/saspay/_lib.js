@@ -108,6 +108,45 @@ async function updateOrderPaymentInSupabase({ orderId, sessionId, patch }) {
   }
 }
 
+const LEGACY_HOSTS = new Set(['menu-qr-app-jxw8.vercel.app']);
+
+function shouldForwardLegacyRequest(req) {
+  if (!req || !req.headers) return false;
+  if (String(req.headers['x-pd-forwarded'] || '') === '1') return false;
+  const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, '');
+  return LEGACY_HOSTS.has(rawHost);
+}
+
+async function forwardToPublicOrigin(req, res, apiPath, body) {
+  const target = new URL(apiPath, PUBLIC_ORIGIN);
+  if (target.origin !== PUBLIC_ORIGIN) {
+    return res.status(503).json({
+      error: 'Le paiement mobile est en cours d’activation. Utilisez la commande WhatsApp.',
+      code: 'SASPAY_NOT_CONFIGURED',
+    });
+  }
+  const init = {
+    method: req.method,
+    redirect: 'manual',
+    headers: {
+      Accept: 'application/json',
+      'x-pd-forwarded': '1',
+    },
+  };
+  if (req.method === 'POST') {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = typeof body === 'string' ? body : JSON.stringify(body ?? {});
+  }
+  const upRes = await fetch(target.href, init);
+  const text = await upRes.text();
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  return res.status(upRes.status).send(text);
+}
+
 module.exports = {
   PUBLIC_ORIGIN,
   getSasPayConfig,
@@ -116,4 +155,6 @@ module.exports = {
   clampStr,
   normalizePhone,
   updateOrderPaymentInSupabase,
+  shouldForwardLegacyRequest,
+  forwardToPublicOrigin,
 };

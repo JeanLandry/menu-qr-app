@@ -7,6 +7,8 @@ const {
   clampStr,
   normalizePhone,
   updateOrderPaymentInSupabase,
+  shouldForwardLegacyRequest,
+  forwardToPublicOrigin,
 } = require('./_lib');
 
 module.exports = async (req, res) => {
@@ -20,6 +22,15 @@ module.exports = async (req, res) => {
 
   const sp = getSasPayConfig();
   if (!sp.configured) {
+    if (shouldForwardLegacyRequest(req)) {
+      try {
+        return await forwardToPublicOrigin(req, res, '/api/saspay/create-checkout', req.body);
+      } catch {
+        return res.status(502).json({
+          error: 'Connexion au service de paiement impossible pour le moment. Réessayez ou utilisez la commande WhatsApp.',
+        });
+      }
+    }
     return res.status(503).json({
       error: 'Le paiement mobile est en cours d’activation. Utilisez la commande WhatsApp.',
       code: 'SASPAY_NOT_CONFIGURED',
