@@ -50,9 +50,9 @@
 
   const STATUS_META = {
     all: { label: 'Toutes' },
-    en_attente: { label: 'En attente', next: 'en_preparation', nextLabel: 'Préparer' },
-    en_preparation: { label: 'En préparation', next: 'prete', nextLabel: 'Marquer prête' },
-    prete: { label: 'Prête', next: 'servie', nextLabel: 'Marquer servie' },
+    en_attente: { label: 'En attente', next: 'prete', nextLabel: 'Nourriture prête' },
+    en_preparation: { label: 'En préparation', next: 'prete', nextLabel: 'Nourriture prête' },
+    prete: { label: 'Prête' },
     servie: { label: 'Servie' },
     annulee: { label: 'Annulée' },
   };
@@ -765,7 +765,11 @@
             } else {
               updateOrderStatus(btn.dataset.dashOrderNext, btn.dataset.dashOrderStatus);
             }
-            showToast(`À emporter : ${STATUS_META[btn.dataset.dashOrderStatus].label}`);
+            showToast(
+              btn.dataset.dashOrderStatus === 'prete'
+                ? 'Nourriture prête ! Client notifié.'
+                : `À emporter : ${STATUS_META[btn.dataset.dashOrderStatus].label}`
+            );
             await loadOrders();
           } catch (err) {
             showToast(err.message);
@@ -1235,11 +1239,9 @@
           .map((i) => `<li><span class="kds-qty tabular">${escapeHtml(i.quantite)}×</span><span>${escapeHtml(i.nom)}</span></li>`)
           .join('');
         const nextBtn =
-          order.statut === 'en_attente'
-            ? `<button type="button" class="kds-action-btn is-prep" data-kds-id="${escapeHtml(order.id)}" data-kds-next="en_preparation">Lancer la préparation</button>`
-            : order.statut === 'en_preparation'
-            ? `<button type="button" class="kds-action-btn is-ready" data-kds-id="${escapeHtml(order.id)}" data-kds-next="prete">Marquer prête</button>`
-            : `<button type="button" class="kds-action-btn is-serve" data-kds-id="${escapeHtml(order.id)}" data-kds-next="servie">Marquer servie</button>`;
+          order.statut === 'prete'
+            ? `<div class="kds-ready-badge">Nourriture prête · Client notifié</div>`
+            : `<button type="button" class="kds-action-btn is-ready" data-kds-id="${escapeHtml(order.id)}" data-kds-next="prete">Nourriture prête</button>`;
 
         return `
           <article class="kds-card ${cardCls} ${isLate && order.statut !== 'prete' ? 'is-late' : ''}">
@@ -1274,7 +1276,11 @@
           } else {
             updateOrderStatus(btn.dataset.kdsId, btn.dataset.kdsNext);
           }
-          showToast(`Statut : ${STATUS_META[btn.dataset.kdsNext].label}`);
+          showToast(
+            btn.dataset.kdsNext === 'prete'
+              ? 'Nourriture prête ! Client notifié.'
+              : `Statut : ${STATUS_META[btn.dataset.kdsNext].label}`
+          );
           await loadOrders();
         } catch (err) {
           showToast(err.message);
@@ -1394,7 +1400,7 @@
               <button type="button" class="btn-status" data-open-ticket="${escapeHtml(order.id)}" style="flex:0 0 auto;min-width:auto;">Ticket</button>
               <a href="${escapeHtml(safeUrl(waUrl, '#'))}" target="_blank" rel="noopener noreferrer" class="btn-status" style="text-align:center;">WhatsApp</a>
               ${
-                order.statut !== 'annulee' && order.statut !== 'servie'
+                order.statut !== 'annulee' && order.statut !== 'servie' && order.statut !== 'prete'
                   ? `<button type="button" class="btn-status danger" data-cancel="${escapeHtml(order.id)}" title="Annuler">Annuler</button>`
                   : state.mode === 'supabase'
                   ? `<button type="button" class="btn-status danger" data-del-order="${escapeHtml(order.id)}" title="Supprimer">×</button>`
@@ -1418,7 +1424,11 @@
           } else {
             updateOrderStatus(btn.dataset.next, btn.dataset.status);
           }
-          showToast(`Statut : ${STATUS_META[btn.dataset.status].label}`);
+          showToast(
+            btn.dataset.status === 'prete'
+              ? 'Nourriture prête ! Client notifié.'
+              : `Statut : ${STATUS_META[btn.dataset.status].label}`
+          );
           await loadOrders();
         } catch (err) {
           showToast(err.message);

@@ -109,6 +109,7 @@ module.exports = async (req, res) => {
         return res.status(200).json({
           paid: true,
           status: 'PAID',
+          order_id: orderIdParam,
           session_id: '',
           numero_commande: Number(fallbackOrderRow.numero_commande) || null,
           amount: fallbackOrderRow.total_fcfa || null,
@@ -169,6 +170,7 @@ module.exports = async (req, res) => {
     return res.status(200).json({
       paid: isPaid,
       status,
+      order_id: orderId || null,
       session_id: sessionId,
       numero_commande: orderNum,
       amount: session.amount || (fallbackOrderRow ? fallbackOrderRow.total_fcfa : null),

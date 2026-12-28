@@ -672,12 +672,14 @@
   }
 
   function syncOverlayLock() {
+    const readyEl = $('order-ready-screen');
     const splashEl = $('astou-splash');
     const welcomeEl = $('welcome-screen');
+    const hasReady = Boolean(readyEl && !readyEl.classList.contains('hidden'));
     const hasSplash = Boolean(splashEl && !splashEl.classList.contains('hidden'));
     const hasWelcome = Boolean(welcomeEl && !welcomeEl.classList.contains('hidden'));
     const hasModal = Boolean(document.querySelector('.modal-backdrop.open'));
-    const locked = hasSplash || hasWelcome || hasModal;
+    const locked = hasReady || hasSplash || hasWelcome || hasModal;
     document.documentElement.classList.toggle('is-overlay-open', locked);
     document.body.classList.toggle('is-overlay-open', locked);
     document.body.style.overflow = locked ? 'hidden' : '';
@@ -1245,6 +1247,8 @@
       state.lastOrder = order;
       state.lastWhatsAppUrl = waUrl;
       rememberOrder(order);
+      requestReadyNotificationPermission();
+      startTrackingOrder(order);
       renderReorderBanner();
 
       state.cart = {};
@@ -1341,6 +1345,8 @@
 
       if (data.order) {
         rememberOrder(data.order);
+        requestReadyNotificationPermission();
+        startTrackingOrder(data.order);
       }
       state.cart = {};
       saveCart();
@@ -1426,11 +1432,257 @@
         if (waLink) waLink.classList.add('hidden');
         openModal('confirm-modal');
         showToast('Paiement effectué avec succès !');
+        const trackedId = data.order_id || urlOrderId;
+        if (trackedId) {
+          startTrackingOrder({
+            id: trackedId,
+            numero_commande: num,
+            table_num: state.tableNum,
+            order_mode: state.orderMode,
+          });
+        }
       } else {
         showToast('Paiement en attente ou annulé. Vous pouvez réessayer ou payer à la caisse.');
       }
     } catch {
       showToast('Vérification du paiement indisponible pour le moment.');
+    }
+  }
+
+  /* ---- Suivi temps réel & écran noir « Votre commande est prête. Bon appétit. » ---- */
+  const ACTIVE_ORDER_KEY = 'mqr_pdv_active_order_v1';
+  const READY_NOTIFIED_KEY = 'mqr_pdv_ready_notified_v1';
+  const TRACKER_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+  let trackerTimerId = null;
+  let activeTrackedOrder = null;
+
+  function loadActiveTrackedOrder() {
+    try {
+      const raw = localStorage.getItem(ACTIVE_ORDER_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.id) return null;
+      if (Date.now() - (Number(parsed.createdAt) || 0) > TRACKER_MAX_AGE_MS) {
+        localStorage.removeItem(ACTIVE_ORDER_KEY);
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function hasNotifiedReady(orderId) {
+    try {
+      const list = JSON.parse(localStorage.getItem(READY_NOTIFIED_KEY) || '[]');
+      return Array.isArray(list) && list.includes(String(orderId));
+    } catch {
+      return false;
+    }
+  }
+
+  function markNotifiedReady(orderId) {
+    try {
+      const list = JSON.parse(localStorage.getItem(READY_NOTIFIED_KEY) || '[]');
+      const next = Array.isArray(list) ? list.filter((x) => x !== String(orderId)) : [];
+      next.unshift(String(orderId));
+      localStorage.setItem(READY_NOTIFIED_KEY, JSON.stringify(next.slice(0, 20)));
+    } catch { /* ignore */ }
+  }
+
+  function requestReadyNotificationPermission() {
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+    } catch { /* ignore */ }
+  }
+
+  function playReadyChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const notes = [587.33, 880, 1174.66];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const start = ctx.currentTime + idx * 0.16;
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(0.22, start + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.6);
+        });
+      }
+    } catch { /* ignore */ }
+
+    try {
+      if ('speechSynthesis' in window) {
+        const utter = new SpeechSynthesisUtterance('Votre commande est prête. Bon appétit.');
+        utter.lang = 'fr-FR';
+        utter.rate = 0.96;
+        window.speechSynthesis.speak(utter);
+      }
+    } catch { /* ignore */ }
+  }
+
+  function showOrderReadyScreen(order) {
+    const screen = $('order-ready-screen');
+    if (!screen) return;
+    const isTakeaway = order.order_mode === 'emporter';
+    const metaEl = $('order-ready-meta');
+    if (metaEl) {
+      const numPart = order.numero_commande ? `Commande #${order.numero_commande}` : 'Commande prête';
+      const placePart = isTakeaway
+        ? 'À emporter'
+        : order.table_num
+        ? `Table ${order.table_num}`
+        : '';
+      metaEl.textContent = placePart ? `${numPart} · ${placePart}` : numPart;
+    }
+
+    const splash = $('astou-splash');
+    if (splash) splash.classList.add('hidden');
+    closeWelcomeScreen();
+    screen.classList.remove('hidden');
+    syncOverlayLock();
+
+    try {
+      if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]);
+    } catch { /* ignore */ }
+    playReadyChime();
+
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification('Petit Dakar - Vridi', {
+          body: 'Votre commande est prête. Bon appétit.',
+          icon: '/assets/icons/icon-192.png',
+          tag: `pd-ready-${order.id}`,
+        });
+      }
+    } catch { /* ignore */ }
+
+    markNotifiedReady(order.id);
+    stopTrackingOrder();
+  }
+
+  function hideOrderReadyScreen() {
+    const screen = $('order-ready-screen');
+    if (screen) screen.classList.add('hidden');
+    syncOverlayLock();
+  }
+
+  function renderLiveTracker() {
+    const bar = $('live-order-tracker');
+    const txt = $('live-order-tracker-text');
+    if (!bar || !txt) return;
+    if (!activeTrackedOrder) {
+      bar.classList.add('hidden');
+      return;
+    }
+    const label = activeTrackedOrder.numero_commande
+      ? `Commande #${activeTrackedOrder.numero_commande}`
+      : 'Votre commande';
+    txt.textContent = `${label} en cours — vous serez averti dès qu’elle est prête.`;
+    bar.classList.remove('hidden');
+  }
+
+  function stopTrackingOrder() {
+    if (trackerTimerId) {
+      clearInterval(trackerTimerId);
+      trackerTimerId = null;
+    }
+    activeTrackedOrder = null;
+    try { localStorage.removeItem(ACTIVE_ORDER_KEY); } catch { /* ignore */ }
+    renderLiveTracker();
+  }
+
+  async function checkActiveOrderStatus() {
+    if (!activeTrackedOrder || !activeTrackedOrder.id) return;
+    const order = activeTrackedOrder;
+    if (hasNotifiedReady(order.id)) {
+      stopTrackingOrder();
+      return;
+    }
+    if (Date.now() - (Number(order.createdAt) || 0) > TRACKER_MAX_AGE_MS) {
+      stopTrackingOrder();
+      return;
+    }
+
+    // Secours mode local/démo (sans Supabase)
+    try {
+      const localOrders = typeof window.AppStore.getOrders === 'function' ? window.AppStore.getOrders() : [];
+      const foundLocal = Array.isArray(localOrders)
+        ? localOrders.find((o) => String(o.id) === String(order.id))
+        : null;
+      if (foundLocal && foundLocal.statut === 'prete') {
+        showOrderReadyScreen({ ...order, numero_commande: foundLocal.numero_commande || order.numero_commande });
+        return;
+      }
+    } catch { /* ignore */ }
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(order.id));
+    if (!isUuid) return;
+
+    try {
+      const res = await fetch(`/api/order-status?id=${encodeURIComponent(order.id)}`, { cache: 'no-store' });
+      if (res.status === 404) {
+        stopTrackingOrder();
+        return;
+      }
+      if (!res.ok) return;
+      const data = await res.json().catch(() => ({}));
+      if (data.ready || data.statut === 'prete') {
+        showOrderReadyScreen({
+          ...order,
+          numero_commande: data.numero_commande || order.numero_commande,
+          table_num: data.table_num || order.table_num,
+        });
+      } else if (data.statut === 'annulee' || data.statut === 'servie') {
+        stopTrackingOrder();
+      }
+    } catch { /* réessaie au prochain cycle */ }
+  }
+
+  function startTrackingOrder(order) {
+    if (!order || !order.id) return;
+    if (hasNotifiedReady(order.id)) return;
+    activeTrackedOrder = {
+      id: String(order.id),
+      numero_commande: order.numero_commande || null,
+      table_num: order.table_num || state.tableNum || null,
+      order_mode: order.order_mode || state.orderMode || 'table',
+      createdAt: Number(order.createdAt) || Date.now(),
+    };
+    try { localStorage.setItem(ACTIVE_ORDER_KEY, JSON.stringify(activeTrackedOrder)); } catch { /* ignore */ }
+    renderLiveTracker();
+    if (trackerTimerId) clearInterval(trackerTimerId);
+    trackerTimerId = setInterval(checkActiveOrderStatus, 5000);
+    setTimeout(checkActiveOrderStatus, 1500);
+  }
+
+  function initOrderReadyTracker() {
+    const dismissReadyBtn = $('btn-order-ready-dismiss');
+    if (dismissReadyBtn) {
+      dismissReadyBtn.addEventListener('click', hideOrderReadyScreen);
+    }
+    const dismissTrackerBtn = $('btn-dismiss-tracker');
+    if (dismissTrackerBtn) {
+      dismissTrackerBtn.addEventListener('click', stopTrackingOrder);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && activeTrackedOrder) {
+        checkActiveOrderStatus();
+      }
+    });
+    const saved = loadActiveTrackedOrder();
+    if (saved && !hasNotifiedReady(saved.id)) {
+      startTrackingOrder(saved);
     }
   }
 
@@ -1670,6 +1922,7 @@
   bindEvents();
   initInstallUi();
   checkPendingSasPayReturn();
+  initOrderReadyTracker();
 
   // Afficher le formulaire d'accueil (Sur place / À emporter / Réserver) à chaque ouverture
   const urlParams = new URLSearchParams(window.location.search);
