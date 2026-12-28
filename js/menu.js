@@ -671,16 +671,26 @@
     orderBtn.disabled = count === 0;
   }
 
+  function syncOverlayLock() {
+    const splashEl = $('astou-splash');
+    const welcomeEl = $('welcome-screen');
+    const hasSplash = Boolean(splashEl && !splashEl.classList.contains('hidden'));
+    const hasWelcome = Boolean(welcomeEl && !welcomeEl.classList.contains('hidden'));
+    const hasModal = Boolean(document.querySelector('.modal-backdrop.open'));
+    const locked = hasSplash || hasWelcome || hasModal;
+    document.documentElement.classList.toggle('is-overlay-open', locked);
+    document.body.classList.toggle('is-overlay-open', locked);
+    document.body.style.overflow = locked ? 'hidden' : '';
+  }
+
   function openModal(id) {
     $(id).classList.add('open');
-    document.body.style.overflow = 'hidden';
+    syncOverlayLock();
   }
 
   function closeModal(id) {
     $(id).classList.remove('open');
-    if (!document.querySelector('.modal-backdrop.open')) {
-      document.body.style.overflow = '';
-    }
+    syncOverlayLock();
   }
 
   function renderCartModal() {
@@ -883,8 +893,12 @@
     const select = $('welcome-table');
     const maxTables = Number(state.restaurant.nb_tables) || 20;
     if (select) {
+      const prevSelected = Number(select.value);
+      const selectedTable = !state.tableLocked && prevSelected >= 1 && prevSelected <= maxTables
+        ? prevSelected
+        : state.tableNum;
       select.innerHTML = Array.from({ length: maxTables }, (_, i) => i + 1)
-        .map((n) => `<option value="${n}" ${n === state.tableNum ? 'selected' : ''}>Table ${n}</option>`)
+        .map((n) => `<option value="${n}" ${n === selectedTable ? 'selected' : ''}>Table ${n}</option>`)
         .join('');
       select.disabled = state.tableLocked;
     }
@@ -937,7 +951,7 @@
     renderWelcomeScreen();
     $('welcome-error').classList.add('hidden');
     screen.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
+    syncOverlayLock();
     if (options.autoFocus !== false) {
       setTimeout(() => {
         const nameInput = $('welcome-name');
@@ -950,9 +964,7 @@
     const screen = $('welcome-screen');
     if (!screen) return;
     screen.classList.add('hidden');
-    if (!document.querySelector('.modal-backdrop.open')) {
-      document.body.style.overflow = '';
-    }
+    syncOverlayLock();
   }
 
   function showWelcomeError(msg, focusEl = null) {
@@ -1670,20 +1682,40 @@
       urlParams.get('session_id') ||
       urlParams.get('checkout_session_id')
     );
+  const SPLASH_SESSION_KEY = 'mqr_pdv_splash_seen_v1';
+  const alreadySawSplash = (() => {
+    try { return sessionStorage.getItem(SPLASH_SESSION_KEY) === '1'; } catch { return false; }
+  })();
   const alreadyWelcomed = (() => {
     try { return sessionStorage.getItem(WELCOMED_SESSION_KEY) === '1'; } catch { return false; }
   })();
   const shouldOpenWelcome =
     !isPaymentReturn &&
     (!alreadyWelcomed || !state.clientName || urlMode === 'reservation' || urlMode === 'reserver' || urlMode === 'emporter');
+  const welcomeInitialMode =
+    urlMode === 'reserver' ? 'reservation' : (urlMode === 'reservation' || urlMode === 'emporter' ? urlMode : null);
 
-  function initAstouIntroSplash(onClosed) {
+  function revealNextScreen() {
+    if (shouldOpenWelcome) {
+      openWelcomeScreen(welcomeInitialMode, { autoFocus: false });
+    } else {
+      closeWelcomeScreen();
+    }
+    syncOverlayLock();
+  }
+
+  function initAstouIntroSplash() {
     const splash = $('astou-splash');
-    if (!splash || isPaymentReturn) {
+    if (!splash || isPaymentReturn || alreadySawSplash) {
       if (splash) splash.classList.add('hidden');
-      if (typeof onClosed === 'function') onClosed();
+      revealNextScreen();
       return;
     }
+
+    try { sessionStorage.setItem(SPLASH_SESSION_KEY, '1'); } catch { /* ignore */ }
+    // Garder #welcome-screen masqué pendant le splash pour éviter toute superposition fantôme
+    closeWelcomeScreen();
+    syncOverlayLock();
 
     let closed = false;
     let timerId = null;
@@ -1694,10 +1726,14 @@
       if (timerId) clearTimeout(timerId);
       document.removeEventListener('keydown', onKey);
       splash.classList.add('is-leaving');
+      // Attendre la disparition complète du texte du splash (180ms) avant d'afficher l'écran suivant
+      setTimeout(() => {
+        revealNextScreen();
+      }, 190);
       setTimeout(() => {
         splash.classList.add('hidden');
-        if (typeof onClosed === 'function') onClosed();
-      }, 400);
+        syncOverlayLock();
+      }, 420);
     }
 
     function onKey(ev) {
@@ -1707,7 +1743,6 @@
       }
     }
 
-    document.body.style.overflow = 'hidden';
     const enterBtn = $('astou-splash-enter');
     if (enterBtn) {
       enterBtn.addEventListener('click', (ev) => {
@@ -1717,27 +1752,10 @@
     }
     splash.addEventListener('click', finish);
     document.addEventListener('keydown', onKey);
-    timerId = setTimeout(finish, 2400);
+    timerId = setTimeout(finish, 2200);
   }
 
-  if (shouldOpenWelcome) {
-    openWelcomeScreen(
-      urlMode === 'reserver' ? 'reservation' : (urlMode === 'reservation' || urlMode === 'emporter' ? urlMode : null),
-      { autoFocus: false }
-    );
-  } else {
-    closeWelcomeScreen();
-  }
-
-  initAstouIntroSplash(() => {
-    const welcomeEl = $('welcome-screen');
-    if (welcomeEl && !welcomeEl.classList.contains('hidden')) {
-      const nameInput = $('welcome-name');
-      if (nameInput) nameInput.focus();
-    } else {
-      document.body.style.overflow = '';
-    }
-  });
+  initAstouIntroSplash();
 
   // Synchronisation silencieuse avec Supabase (prix, disponibilités, photos en direct)
   loadRemoteMenu().then((loaded) => {

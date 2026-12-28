@@ -2301,9 +2301,18 @@ a {
    ÉCRAN D'INTRODUCTION (BIENVENUE CHEZ ASTOU)
    ============================================================================ */
 
+html.is-overlay-open,
+body.is-overlay-open {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
 .astou-splash {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
   z-index: 220;
   display: grid;
   place-items: center;
@@ -2315,13 +2324,19 @@ a {
   text-align: center;
   cursor: pointer;
   opacity: 1;
-  transition: opacity 0.4s ease, visibility 0.4s ease;
+  transition: opacity 0.26s ease 0.14s, visibility 0.26s ease 0.14s;
 }
 
 .astou-splash.is-leaving {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+}
+
+.astou-splash.is-leaving .astou-splash-inner {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.98);
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
 .astou-splash.hidden {
@@ -2407,7 +2422,7 @@ a {
   border-radius: inherit;
   background: linear-gradient(90deg, #D49A1A, #F5C95B);
   transform-origin: left center;
-  animation: astouProgress 2.4s linear both;
+  animation: astouProgress 2.2s linear both;
 }
 
 .astou-splash-btn {
@@ -2447,7 +2462,8 @@ a {
   .astou-splash-progress span {
     animation: none;
   }
-  .astou-splash {
+  .astou-splash,
+  .astou-splash.is-leaving .astou-splash-inner {
     transition: opacity 0.15s ease;
   }
 }
@@ -2459,12 +2475,17 @@ a {
 .welcome-screen {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
   z-index: 120;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding: max(18px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));
-  background: radial-gradient(circle at top, #272017 0%, #141210 68%);
+  background:
+    radial-gradient(circle at 50% 34%, rgba(212, 154, 26, 0.18) 0%, rgba(212, 154, 26, 0) 46%),
+    radial-gradient(circle at top, #2B2216 0%, #141210 58%, #0B0907 100%);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -2485,7 +2506,12 @@ a {
   text-align: center;
   border: 1.5px solid rgba(212, 154, 26, 0.55);
   box-shadow: 0 26px 64px rgba(0, 0, 0, 0.45);
-  animation: slideInNotif 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: welcomeCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes welcomeCardIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .welcome-admin-link {
