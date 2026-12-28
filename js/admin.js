@@ -53,6 +53,7 @@
     en_attente: { label: 'En attente', next: 'prete', nextLabel: 'Nourriture prête' },
     en_preparation: { label: 'En préparation', next: 'prete', nextLabel: 'Nourriture prête' },
     prete: { label: 'Prête' },
+    pret: { label: 'Prête' },
     servie: { label: 'Servie' },
     annulee: { label: 'Annulée' },
   };

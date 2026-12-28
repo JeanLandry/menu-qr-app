@@ -1620,7 +1620,7 @@
       const foundLocal = Array.isArray(localOrders)
         ? localOrders.find((o) => String(o.id) === String(order.id))
         : null;
-      if (foundLocal && foundLocal.statut === 'prete') {
+      if (foundLocal && (foundLocal.statut === 'prete' || foundLocal.statut === 'pret')) {
         showOrderReadyScreen({ ...order, numero_commande: foundLocal.numero_commande || order.numero_commande });
         return;
       }
@@ -1637,7 +1637,7 @@
       }
       if (!res.ok) return;
       const data = await res.json().catch(() => ({}));
-      if (data.ready || data.statut === 'prete') {
+      if (data.ready || data.statut === 'prete' || data.statut === 'pret') {
         showOrderReadyScreen({
           ...order,
           numero_commande: data.numero_commande || order.numero_commande,

@@ -62,7 +62,7 @@ module.exports = async (req, res) => {
       numero_commande: Number(row.numero_commande) || null,
       table_num: Number(row.table_num) || null,
       statut,
-      ready: statut === 'prete',
+      ready: statut === 'prete' || statut === 'pret',
       updated_at: row.updated_at || null,
     });
   } catch {

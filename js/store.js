@@ -718,16 +718,86 @@ window.AppStore = (() => {
     return orders[idx];
   }
 
-  async function updateOrderStatusRemote(orderId, nextStatus) {
-    const { url } = sbCfg();
-    const headers = await authHeaders({ Prefer: 'return=representation' });
+  async function patchOrderStatusRaw(orderId, statusValue, forceRefresh = false) {
+    const { url, key } = sbCfg();
+    let headers;
+    if (forceRefresh) {
+      const cur = getSession();
+      if (cur && cur.refresh_token) {
+        const refRes = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: { apikey: key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: cur.refresh_token }),
+        });
+        if (refRes.ok) {
+          saveSession(await refRes.json());
+        } else {
+          saveSession(null);
+          throw new Error('Session expirée. Déconnectez-vous puis reconnectez-vous.');
+        }
+      }
+    }
+    headers = await authHeaders({ Prefer: 'return=representation' });
     const res = await fetch(`${url}/rest/v1/commandes?id=eq.${encodeURIComponent(orderId)}`, {
       method: 'PATCH',
       headers,
-      body: JSON.stringify({ statut: nextStatus }),
+      body: JSON.stringify({ statut: statusValue }),
     });
-    if (!res.ok) throw new Error('Mise à jour du statut impossible.');
-    return (await res.json())[0];
+    const text = await res.text().catch(() => '');
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+    return { res, json, text };
+  }
+
+  function extractSupabaseErr(json, text, status) {
+    const msg =
+      (json && (json.message || json.error_description || json.error || json.hint || json.details)) ||
+      String(text || '').slice(0, 140) ||
+      '';
+    const clean = String(msg).replace(/[\r\n]+/g, ' ').trim().slice(0, 160);
+    return clean ? `Mise à jour impossible (${status}) : ${clean}` : `Mise à jour du statut impossible (${status}).`;
+  }
+
+  async function updateOrderStatusRemote(orderId, nextStatus) {
+    let attempt = await patchOrderStatusRaw(orderId, nextStatus, false);
+
+    // 1. Si le jeton a expiré côté serveur (401), rafraîchir et réessayer une fois
+    if (attempt.res.status === 401) {
+      attempt = await patchOrderStatusRaw(orderId, nextStatus, true);
+    }
+
+    // 2. Si erreur 400/422 en passant à 'prete', gérer un éventuel enum 'pret' ou une transition par étape
+    if (!attempt.res.ok && nextStatus === 'prete' && (attempt.res.status === 400 || attempt.res.status === 422)) {
+      const code = String((attempt.json && attempt.json.code) || '');
+      const msg = String((attempt.json && attempt.json.message) || '');
+
+      if (code === '22P02' || /invalid input value for enum/i.test(msg)) {
+        const retryPret = await patchOrderStatusRaw(orderId, 'pret', false);
+        if (retryPret.res.ok) {
+          attempt = retryPret;
+        }
+      } else {
+        // Certaines bases imposent la transition en_attente -> en_preparation -> prete
+        const step1 = await patchOrderStatusRaw(orderId, 'en_preparation', false);
+        if (step1.res.ok) {
+          let step2 = await patchOrderStatusRaw(orderId, 'prete', false);
+          if (!step2.res.ok && step2.json && step2.json.code === '22P02') {
+            step2 = await patchOrderStatusRaw(orderId, 'pret', false);
+          }
+          attempt = step2;
+        }
+      }
+    }
+
+    if (!attempt.res.ok) {
+      throw new Error(extractSupabaseErr(attempt.json, attempt.text, attempt.res.status));
+    }
+
+    const rows = Array.isArray(attempt.json) ? attempt.json : [];
+    if (rows.length === 0) {
+      throw new Error('Aucune commande modifiée. Reconnectez-vous à /admin ou vérifiez vos droits.');
+    }
+    return rows[0];
   }
 
   async function deleteOrderRemote(orderId) {
