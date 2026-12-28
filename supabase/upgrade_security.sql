@@ -113,37 +113,42 @@ BEGIN
       to_jsonb(OLD)
     );
     RETURN OLD;
-  ELSIF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'commandes' AND NEW.statut = 'annulee' AND OLD.statut IS DISTINCT FROM 'annulee' THEN
-    INSERT INTO public.security_audit_logs (restaurant_id, actor_id, action, target_table, target_id, details)
-    VALUES (
-      NEW.restaurant_id,
-      (SELECT auth.uid()),
-      'CANCEL_ORDER',
-      TG_TABLE_NAME,
-      NEW.id::TEXT,
-      jsonb_build_object(
-        'numero_commande', NEW.numero_commande,
-        'table_num', NEW.table_num,
-        'total_fcfa', NEW.total_fcfa,
-        'previous_statut', OLD.statut
-      )
-    );
-    RETURN NEW;
-  ELSIF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'restaurants' AND (NEW.whatsapp IS DISTINCT FROM OLD.whatsapp OR NEW.owner_id IS DISTINCT FROM OLD.owner_id) THEN
-    INSERT INTO public.security_audit_logs (restaurant_id, actor_id, action, target_table, target_id, details)
-    VALUES (
-      NEW.id,
-      (SELECT auth.uid()),
-      'UPDATE_SENSITIVE_SETTINGS',
-      TG_TABLE_NAME,
-      NEW.id::TEXT,
-      jsonb_build_object(
-        'old_whatsapp', OLD.whatsapp,
-        'new_whatsapp', NEW.whatsapp,
-        'old_owner_id', OLD.owner_id,
-        'new_owner_id', NEW.owner_id
-      )
-    );
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF TG_TABLE_NAME = 'commandes' THEN
+      IF NEW.statut = 'annulee' AND OLD.statut IS DISTINCT FROM 'annulee' THEN
+        INSERT INTO public.security_audit_logs (restaurant_id, actor_id, action, target_table, target_id, details)
+        VALUES (
+          NEW.restaurant_id,
+          (SELECT auth.uid()),
+          'CANCEL_ORDER',
+          TG_TABLE_NAME,
+          NEW.id::TEXT,
+          jsonb_build_object(
+            'numero_commande', NEW.numero_commande,
+            'table_num', NEW.table_num,
+            'total_fcfa', NEW.total_fcfa,
+            'previous_statut', OLD.statut
+          )
+        );
+      END IF;
+    ELSIF TG_TABLE_NAME = 'restaurants' THEN
+      IF NEW.whatsapp IS DISTINCT FROM OLD.whatsapp OR NEW.owner_id IS DISTINCT FROM OLD.owner_id THEN
+        INSERT INTO public.security_audit_logs (restaurant_id, actor_id, action, target_table, target_id, details)
+        VALUES (
+          NEW.id,
+          (SELECT auth.uid()),
+          'UPDATE_SENSITIVE_SETTINGS',
+          TG_TABLE_NAME,
+          NEW.id::TEXT,
+          jsonb_build_object(
+            'old_whatsapp', OLD.whatsapp,
+            'new_whatsapp', NEW.whatsapp,
+            'old_owner_id', OLD.owner_id,
+            'new_owner_id', NEW.owner_id
+          )
+        );
+      END IF;
+    END IF;
     RETURN NEW;
   END IF;
   RETURN NEW;
