@@ -1784,14 +1784,30 @@
     const prevStyle = document.getElementById('ticket-page-style');
     if (prevStyle) prevStyle.remove();
 
-    // Override temporaire de @page (A4 pour les QR codes) vers rouleau thermique 80 mm
-    const pageStyle = document.createElement('style');
-    pageStyle.id = 'ticket-page-style';
-    pageStyle.textContent = '@media print { @page { size: 72mm auto; margin: 0; } }';
-    document.head.appendChild(pageStyle);
-
     root.innerHTML = `<div class="ticket-paper">${innerHtml}</div>`;
     document.body.classList.add('printing-ticket');
+
+    // Mesure réelle de la hauteur du ticket pour éviter "auto" (ignoré par Edge/Chrome)
+    const prevDisplay = root.style.display;
+    const prevPos = root.style.position;
+    const prevVis = root.style.visibility;
+    const prevWidth = root.style.width;
+    root.style.display = 'block';
+    root.style.position = 'fixed';
+    root.style.visibility = 'hidden';
+    root.style.width = '72mm';
+    const paperEl = root.querySelector('.ticket-paper');
+    const pxHeight = paperEl ? paperEl.getBoundingClientRect().height : 320;
+    root.style.display = prevDisplay;
+    root.style.position = prevPos;
+    root.style.visibility = prevVis;
+    root.style.width = prevWidth;
+
+    const mmHeight = Math.max(70, Math.ceil((pxHeight / 96) * 25.4) + 14);
+    const pageStyle = document.createElement('style');
+    pageStyle.id = 'ticket-page-style';
+    pageStyle.textContent = `@media print { @page { size: 72mm ${mmHeight}mm; margin: 0mm; } }`;
+    document.head.appendChild(pageStyle);
 
     const cleanup = () => {
       document.body.classList.remove('printing-ticket');
@@ -1802,7 +1818,7 @@
     window.addEventListener('afterprint', cleanup);
     setTimeout(() => {
       window.print();
-    }, 60);
+    }, 80);
   }
 
   function openTicketModal(orderId) {
@@ -1820,7 +1836,7 @@
 
     const html = `
       <div class="ticket-center">
-        <strong style="font-size:15px;">${escapeHtml(state.restaurant.nom)}</strong><br />
+        <strong class="ticket-brand">${escapeHtml(state.restaurant.nom)}</strong><br />
         <span>${escapeHtml(state.restaurant.sousTitre || "Saveurs d'ici et d'ailleurs")}</span><br />
         <span>Tél : ${escapeHtml(state.restaurant.telephone || '07 00 99 18 38')}</span>
       </div>

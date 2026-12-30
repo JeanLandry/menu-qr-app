@@ -1573,7 +1573,7 @@ a {
 }
 
 @media print {
-  @page {
+  @page qr_a4 {
     size: A4 portrait;
     margin: 8mm;
   }
@@ -1598,6 +1598,7 @@ a {
 
   #tab-qr {
     display: block !important;
+    page: qr_a4;
   }
 
   .qr-pages-container {
@@ -3212,6 +3213,11 @@ body.is-overlay-open {
 
 #print-ticket-root { display: none; }
 
+.ticket-brand {
+  font-size: 17px;
+  font-weight: 900;
+}
+
 @media print {
   body.printing-ticket,
   body.printing-ticket html {
@@ -3228,36 +3234,40 @@ body.is-overlay-open {
   }
   body.printing-ticket #print-ticket-root {
     display: block !important;
-    width: 100% !important;
+    width: 72mm !important;
     margin: 0 !important;
     padding: 0 !important;
   }
   body.printing-ticket #print-ticket-root .ticket-paper {
     border: none !important;
-    width: 100% !important;
+    width: 72mm !important;
     max-width: 72mm !important;
     margin: 0 !important;
-    padding: 2mm 1.5mm 4mm !important;
-    font-family: 'Courier New', Consolas, ui-monospace, monospace !important;
-    font-size: 13px !important;
-    font-weight: 600 !important;
-    line-height: 1.38 !important;
+    padding: 2mm 1.5mm 6mm !important;
+    font-family: Arial, 'Helvetica Neue', sans-serif !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    line-height: 1.42 !important;
     color: #000000 !important;
     background: #FFFFFF !important;
   }
+  body.printing-ticket #print-ticket-root .ticket-brand {
+    font-size: 20px !important;
+    font-weight: 900 !important;
+  }
   body.printing-ticket #print-ticket-root .ticket-sep {
-    border-top: 1px dashed #000000 !important;
-    margin: 5px 0 !important;
+    border-top: 1.5px dashed #000000 !important;
+    margin: 6px 0 !important;
   }
   body.printing-ticket #print-ticket-root .ticket-line {
     display: flex !important;
     justify-content: space-between !important;
     align-items: baseline !important;
     gap: 6px !important;
-    margin: 2px 0 !important;
+    margin: 3px 0 !important;
   }
   body.printing-ticket #print-ticket-root .ticket-total {
-    font-size: 16px !important;
+    font-size: 19px !important;
     font-weight: 900 !important;
   }
 }
