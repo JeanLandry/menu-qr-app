@@ -1,6 +1,6 @@
 /* ============================================================================
    Petit Dakar - Vridi — Configuration & Catalogue complet (d'après l'affiche)
-   - WhatsApp de commande : +225 0172134141
+   - WhatsApp de commande : +225 0700991838
    - Téléphone affiché sur l'affiche : 07 00 99 18 38
    - Horaires : Petit-Déjeuner 7h–10h | Déjeuner - Dîner à partir de 11h
    - Mode local par défaut (localStorage + BroadcastChannel), prêt pour Supabase
@@ -20,7 +20,7 @@ window.APP_CONFIG = {
     nom: 'Petit Dakar - Vridi',
     sousTitre: "Saveurs d'ici et d'ailleurs · Vridi, Abidjan",
     slug: 'petit-dakar-vridi',
-    whatsapp: '+2250172134141',
+    whatsapp: '+2250700991838',
     telephone: '07 00 99 18 38',
     horaires: 'Petit-déj 7h–10h · Déj & Dîner dès 11h',
     couleur: '#C48A18',

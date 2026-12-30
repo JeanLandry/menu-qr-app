@@ -368,7 +368,7 @@ window.AppStore = (() => {
     const headers = await authHeaders({ Prefer: 'return=representation' });
     const cleanWhatsapp = String(patch.whatsapp || '').replace(/[\s\-().]/g, '');
     if (!/^\+?[1-9][0-9]{7,14}$/.test(cleanWhatsapp)) {
-      throw new Error('Numéro WhatsApp invalide (format international ex. +2250172134141).');
+      throw new Error('Numéro WhatsApp invalide (format international ex. +2250700991838).');
     }
     const cleanColor = /^#[0-9A-Fa-f]{6}$/.test(patch.couleur || '') ? patch.couleur : '#C48A18';
     const safePublicUrl = patch.publicUrl ? sanitizeHttpBaseUrl(patch.publicUrl, '') : '';
@@ -815,7 +815,7 @@ window.AppStore = (() => {
   }
 
   function buildWhatsAppUrl(order, restaurant) {
-    const phone = String(restaurant.whatsapp || '+2250172134141').replace(/[^\d]/g, '');
+    const phone = String(restaurant.whatsapp || '+2250700991838').replace(/[^\d]/g, '');
     const parsed = parseClientFromNote(order.note_client);
     const clientName = order.client_nom || parsed.clientName;
     const isTakeaway = order.order_mode === 'emporter' || parsed.orderMode === 'emporter';
@@ -967,7 +967,7 @@ window.AppStore = (() => {
   }
 
   function buildReservationWhatsAppUrl(reservation, restaurant) {
-    const phone = String(restaurant.whatsapp || '+2250172134141').replace(/[^\d]/g, '');
+    const phone = String(restaurant.whatsapp || '+2250700991838').replace(/[^\d]/g, '');
     const lines = [
       `*📅 Nouvelle réservation de table #${reservation.numero_reservation || ''} — ${restaurant.nom}*`,
       `👤 *Client : ${reservation.client_nom}*`,

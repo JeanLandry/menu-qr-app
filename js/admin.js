@@ -1773,7 +1773,7 @@
     }
     const text = waLines.join('\n');
     state.lastZReportText = text;
-    const phone = String(state.restaurant.whatsapp || '+2250172134141').replace(/[^\d]/g, '');
+    const phone = String(state.restaurant.whatsapp || '+2250700991838').replace(/[^\d]/g, '');
     $('zreport-wa-link').href = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
     $('zreport-modal').classList.add('open');
   }
@@ -2549,7 +2549,7 @@
     $('set-nom').value = r.nom || '';
     $('set-sous-titre').value = r.sousTitre || '';
     $('set-horaires').value = r.horaires || '';
-    $('set-whatsapp').value = r.whatsapp || '+2250172134141';
+    $('set-whatsapp').value = r.whatsapp || '+2250700991838';
     $('set-telephone').value = r.telephone || '07 00 99 18 38';
     $('set-couleur').value = r.couleur || '#C48A18';
     $('set-nb-tables').value = r.nb_tables || 20;

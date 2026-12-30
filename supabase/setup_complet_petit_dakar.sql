@@ -318,7 +318,7 @@ VALUES (
   'Petit Dakar - Vridi',
   'petit-dakar-vridi',
   'Saveurs d''ici et d''ailleurs · Vridi, Abidjan',
-  '+2250172134141',
+  '+2250700991838',
   '07 00 99 18 38',
   'Petit-déj 7h–10h · Déj & Dîner dès 11h',
   '#C48A18',

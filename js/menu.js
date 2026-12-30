@@ -2,7 +2,7 @@
    Petit Dakar - Vridi — Menu QR + WhatsApp (Logique client mobile-first)
    - Détecte ?table=X, ?t=X ou /m/:slug/:table automatiquement
    - Supporte les variantes (portions / tailles) et l'accompagnement offert
-   - Enregistre dans /admin et ouvre WhatsApp (+225 0172134141)
+   - Enregistre dans /admin et ouvre WhatsApp (+225 0700991838)
    ============================================================================ */
 
 (() => {
