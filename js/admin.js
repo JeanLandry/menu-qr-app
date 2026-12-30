@@ -1809,34 +1809,40 @@
       box-sizing: border-box;
     }
     html, body {
-      margin: 0;
-      padding: 0;
+      margin: 0 !important;
+      padding: 0 !important;
       width: 72mm;
+      height: 100%;
       background: #FFFFFF;
       color: #000000;
       font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
       font-size: 10.5pt;
       font-weight: 700;
       line-height: 1.38;
+      vertical-align: top;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
     .ticket-paper {
+      position: absolute;
+      top: 0;
+      left: 0;
       width: 72mm;
-      padding: 2mm 2mm 5mm;
+      padding: 0.5mm 2mm 4mm;
       margin: 0;
       background: #FFFFFF;
       color: #000000;
     }
     .ticket-center {
       text-align: center;
+      margin-top: 0;
     }
     .ticket-brand {
       display: block;
       font-size: 14.5pt;
       font-weight: 900;
       letter-spacing: 0.2pt;
-      margin-bottom: 1mm;
+      margin: 0 0 1mm;
     }
     .ticket-sep {
       border-top: 1.5px dashed #000000;
@@ -1874,14 +1880,14 @@
 
     const doc = iframe.contentDocument || iframe.contentWindow.document;
     doc.open();
-    doc.write(buildDoc(200));
+    doc.write(buildDoc(297));
     doc.close();
 
     setTimeout(() => {
       try {
         const paperEl = doc.querySelector('.ticket-paper');
         const pxHeight = paperEl ? paperEl.scrollHeight : 320;
-        const mmHeight = Math.max(60, Math.ceil((pxHeight / 96) * 25.4) + 10);
+        const mmHeight = Math.max(297, Math.ceil((pxHeight / 96) * 25.4) + 10);
         const styleEl = doc.querySelector('style');
         if (styleEl) {
           styleEl.textContent = styleEl.textContent.replace(
