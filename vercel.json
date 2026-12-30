@@ -95,6 +95,14 @@
         { "key": "Content-Disposition", "value": "attachment; filename=\"petit-dakar-vridi.exe\"" },
         { "key": "X-Content-Type-Options", "value": "nosniff" }
       ]
+    },
+    {
+      "source": "/downloads/(.*)\\.html",
+      "headers": [
+        { "key": "Content-Type", "value": "text/html; charset=utf-8" },
+        { "key": "Content-Disposition", "value": "attachment; filename=\"caisse-hors-ligne.html\"" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
     }
   ]
 }
