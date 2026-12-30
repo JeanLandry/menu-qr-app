@@ -1779,46 +1779,127 @@
   }
 
   function printHtmlAsTicket(innerHtml) {
-    const root = $('print-ticket-root');
-    if (!root) return;
-    const prevStyle = document.getElementById('ticket-page-style');
-    if (prevStyle) prevStyle.remove();
+    const prevFrame = document.getElementById('ticket-print-frame');
+    if (prevFrame) prevFrame.remove();
 
-    root.innerHTML = `<div class="ticket-paper">${innerHtml}</div>`;
-    document.body.classList.add('printing-ticket');
+    const iframe = document.createElement('iframe');
+    iframe.id = 'ticket-print-frame';
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '72mm';
+    iframe.style.height = '1px';
+    iframe.style.border = '0';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
+    document.body.appendChild(iframe);
 
-    // Mesure réelle de la hauteur du ticket pour éviter "auto" (ignoré par Edge/Chrome)
-    const prevDisplay = root.style.display;
-    const prevPos = root.style.position;
-    const prevVis = root.style.visibility;
-    const prevWidth = root.style.width;
-    root.style.display = 'block';
-    root.style.position = 'fixed';
-    root.style.visibility = 'hidden';
-    root.style.width = '72mm';
-    const paperEl = root.querySelector('.ticket-paper');
-    const pxHeight = paperEl ? paperEl.getBoundingClientRect().height : 320;
-    root.style.display = prevDisplay;
-    root.style.position = prevPos;
-    root.style.visibility = prevVis;
-    root.style.width = prevWidth;
+    const buildDoc = (pageHeightMm) => `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ticket Petit Dakar - Vridi</title>
+  <style>
+    @page {
+      size: 72mm ${pageHeightMm}mm;
+      margin: 0mm;
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 72mm;
+      background: #FFFFFF;
+      color: #000000;
+      font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+      font-size: 10.5pt;
+      font-weight: 700;
+      line-height: 1.38;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .ticket-paper {
+      width: 72mm;
+      padding: 2mm 2mm 5mm;
+      margin: 0;
+      background: #FFFFFF;
+      color: #000000;
+    }
+    .ticket-center {
+      text-align: center;
+    }
+    .ticket-brand {
+      display: block;
+      font-size: 14.5pt;
+      font-weight: 900;
+      letter-spacing: 0.2pt;
+      margin-bottom: 1mm;
+    }
+    .ticket-sep {
+      border-top: 1.5px dashed #000000;
+      margin: 2.2mm 0;
+    }
+    .ticket-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 2mm;
+      margin: 1.2mm 0;
+    }
+    .ticket-line > span:first-child {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+    }
+    .ticket-line > span:last-child,
+    .ticket-price {
+      flex-shrink: 0;
+      white-space: nowrap;
+      text-align: right;
+    }
+    .ticket-total {
+      font-size: 14pt;
+      font-weight: 900;
+      margin-top: 1.5mm;
+    }
+  </style>
+</head>
+<body>
+  <div class="ticket-paper">${innerHtml}</div>
+</body>
+</html>`;
 
-    const mmHeight = Math.max(70, Math.ceil((pxHeight / 96) * 25.4) + 14);
-    const pageStyle = document.createElement('style');
-    pageStyle.id = 'ticket-page-style';
-    pageStyle.textContent = `@media print { @page { size: 72mm ${mmHeight}mm; margin: 0mm; } }`;
-    document.head.appendChild(pageStyle);
+    const doc = iframe.contentDocument || iframe.contentWindow.document;
+    doc.open();
+    doc.write(buildDoc(200));
+    doc.close();
 
-    const cleanup = () => {
-      document.body.classList.remove('printing-ticket');
-      const s = document.getElementById('ticket-page-style');
-      if (s) s.remove();
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
     setTimeout(() => {
-      window.print();
-    }, 80);
+      try {
+        const paperEl = doc.querySelector('.ticket-paper');
+        const pxHeight = paperEl ? paperEl.scrollHeight : 320;
+        const mmHeight = Math.max(60, Math.ceil((pxHeight / 96) * 25.4) + 10);
+        const styleEl = doc.querySelector('style');
+        if (styleEl) {
+          styleEl.textContent = styleEl.textContent.replace(
+            /size:\s*72mm\s+\d+mm;/,
+            `size: 72mm ${mmHeight}mm;`
+          );
+        }
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } catch {
+        showToast('Impossible de lancer l’impression du ticket.');
+      } finally {
+        setTimeout(() => {
+          const el = document.getElementById('ticket-print-frame');
+          if (el) el.remove();
+        }, 60000);
+      }
+    }, 100);
   }
 
   function openTicketModal(orderId) {
@@ -1830,13 +1911,13 @@
     const itemsHtml = (order.items_json || [])
       .map(
         (i) =>
-          `<div class="ticket-line"><span>${i.quantite}x ${escapeHtml(i.nom)}</span><span>${formatFCFA(i.sous_total_fcfa)}</span></div>`
+          `<div class="ticket-line"><span>${i.quantite}x ${escapeHtml(i.nom)}</span><span class="ticket-price">${formatFCFA(i.sous_total_fcfa)}</span></div>`
       )
       .join('');
 
     const html = `
       <div class="ticket-center">
-        <strong class="ticket-brand">${escapeHtml(state.restaurant.nom)}</strong><br />
+        <strong class="ticket-brand">${escapeHtml(state.restaurant.nom)}</strong>
         <span>${escapeHtml(state.restaurant.sousTitre || "Saveurs d'ici et d'ailleurs")}</span><br />
         <span>Tél : ${escapeHtml(state.restaurant.telephone || '07 00 99 18 38')}</span>
       </div>
@@ -1849,7 +1930,7 @@
       ${itemsHtml}
       ${parsed.noteText ? `<div class="ticket-sep"></div><div>Note : ${escapeHtml(parsed.noteText)}</div>` : ''}
       <div class="ticket-sep"></div>
-      <div class="ticket-line ticket-total"><span>TOTAL</span><span>${formatFCFA(order.total_fcfa)}</span></div>
+      <div class="ticket-line ticket-total"><span>TOTAL</span><span class="ticket-price">${formatFCFA(order.total_fcfa)}</span></div>
       <div class="ticket-sep"></div>
       <div class="ticket-center">Merci pour votre confiance !</div>
     `;
