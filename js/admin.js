@@ -1781,15 +1781,28 @@
   function printHtmlAsTicket(innerHtml) {
     const root = $('print-ticket-root');
     if (!root) return;
+    const prevStyle = document.getElementById('ticket-page-style');
+    if (prevStyle) prevStyle.remove();
+
+    // Override temporaire de @page (A4 pour les QR codes) vers rouleau thermique 80 mm
+    const pageStyle = document.createElement('style');
+    pageStyle.id = 'ticket-page-style';
+    pageStyle.textContent = '@media print { @page { size: 72mm auto; margin: 0; } }';
+    document.head.appendChild(pageStyle);
+
     root.innerHTML = `<div class="ticket-paper">${innerHtml}</div>`;
     document.body.classList.add('printing-ticket');
+
     const cleanup = () => {
       document.body.classList.remove('printing-ticket');
+      const s = document.getElementById('ticket-page-style');
+      if (s) s.remove();
       window.removeEventListener('afterprint', cleanup);
     };
     window.addEventListener('afterprint', cleanup);
-    window.print();
-    setTimeout(cleanup, 1200);
+    setTimeout(() => {
+      window.print();
+    }, 60);
   }
 
   function openTicketModal(orderId) {

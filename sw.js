@@ -1,14 +1,14 @@
-/* Service Worker Petit Dakar - Vridi (v16)
+/* Service Worker Petit Dakar - Vridi (v17)
    - HTML, CSS et JS : network-first (évite tout décalage entre nouvelle page et ancien cache).
    - Images (/assets/) : stale-while-revalidate (ouverture rapide en 3G/4G à Vridi).
    - Ne met JAMAIS en cache Supabase API/Realtime, /admin, /api/ ni les APK/EXE. */
-const CACHE_NAME = 'petit-dakar-static-v16';
+const CACHE_NAME = 'petit-dakar-static-v17';
 const CORE_ASSETS = [
   '/',
-  '/css/styles.css?v=16',
-  '/js/config.js?v=16',
-  '/js/store.js?v=16',
-  '/js/menu.js?v=16',
+  '/css/styles.css?v=17',
+  '/js/config.js?v=17',
+  '/js/store.js?v=17',
+  '/js/menu.js?v=17',
   '/manifest.json',
 ];
 
